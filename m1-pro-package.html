@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>M1 PRO Home Gym</title>
+<style>
+/* Landing page (Apple product page pattern): explain everything, one idea per section, every section a way to buy.
+   One light look shared with the buy page (m1-pro-package-buy.html): white and soft-grey bands, ink type, brand red. */
+:root {
+  --bg: #ffffff;
+  --panel: #f5f5f7;
+  --card: #f5f5f7;
+  --photo: #f5f5f7;
+  --fg: #1d1d1f;
+  --mute: #6e6e73;
+  --line: #d2d2d7;
+  --red: #cd001a;
+  --red-ink: #cd001a;
+  --focus: #0066cc;
+  --glass: rgb(255 255 255 / .8);
+  --chip: rgb(0 0 0 / .05);
+  --radius: 26px;
+  --wrap: 1180px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 60px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 400 17px/1.47 var(--font); -webkit-font-smoothing: antialiased; }
+img { display: block; max-width: 100%; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.wrap { max-width: var(--wrap); margin-inline: auto; padding-inline: max(22px, env(safe-area-inset-left, 0px)); }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.mute { color: var(--mute); }
+
+/* Reveal on scroll */
+.js .rv { transform: translateY(24px); transition: transform .8s cubic-bezier(.2, .8, .2, 1); }
+.js .rv.is-in { transform: none; }
+
+/* ---- Local nav ---- */
+.lnav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid rgb(0 0 0 / .08); }
+.lnav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; }
+.lnav__name { font-size: 19px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
+.lnav__links { display: flex; align-items: center; gap: 22px; font-size: 13px; }
+.lnav__links a { color: var(--mute); text-decoration: none; }
+.lnav__links a[aria-current] { color: var(--fg); }
+.pill { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 0 14px; border-radius: 999px; background: var(--red); color: #fff !important; font-size: 12px; font-weight: 600; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 26px; border-radius: 999px; background: var(--red); color: #fff; font-size: 17px; font-weight: 600; text-decoration: none; border: 0; cursor: pointer; transition: background-color .2s ease; }
+.btn:hover { background: #a80016; }
+.link { color: var(--focus); text-decoration: none; font-size: 17px; }
+.link:hover { text-decoration: underline; }
+.link::after { content: " ›"; }
+
+/* ---- Hero ---- */
+.hero { position: relative; padding: 64px 0 0; text-align: center; overflow: hidden; }
+.hero__eyebrow { margin: 0; color: var(--red-ink); font-size: 17px; font-weight: 600; }
+.hero__h { margin: 6px 0 0; font-size: clamp(56px, 11vw, 128px); line-height: .95; letter-spacing: -.04em; font-weight: 700; }
+.hero__sub { margin: 12px 0 0; font-size: clamp(22px, 3vw, 32px); font-weight: 600; letter-spacing: -.01em; }
+.hero__price { margin: 18px 0 0; font-size: 17px; color: var(--fg); }
+.hero__cta { display: flex; justify-content: center; align-items: center; gap: 22px; margin-top: 22px; }
+.hero__img { position: relative; max-width: 1100px; margin: 44px auto 0; border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; }
+.hero__img img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: center 60%; }
+
+
+/* ---- Section frame ---- */
+.sec { padding: clamp(80px, 11vw, 140px) 0; }
+.sec--panel { background: var(--panel); --card: #ffffff; }
+.h2 { margin: 0; font-size: clamp(36px, 5.6vw, 64px); line-height: 1.05; letter-spacing: -.03em; font-weight: 700; }
+.lead { margin: 18px 0 0; max-width: 680px; font-size: clamp(19px, 2vw, 22px); line-height: 1.4; color: var(--mute); }
+.lead b { color: var(--fg); font-weight: 600; }
+
+/* ---- Highlights: tabbed gallery with auto-advance ---- */
+.hl__stage { position: relative; margin-top: 40px; border-radius: var(--radius); background: var(--card); overflow: hidden; aspect-ratio: 16 / 9; }
+.hl__slide { position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease; }
+.hl__slide.is-on { opacity: 1; }
+.hl__slide img { width: 100%; height: 100%; object-fit: cover; }
+.hl__slide p { position: absolute; left: 32px; right: 32px; bottom: 28px; margin: 0; max-width: 520px; color: #fff; font-size: clamp(19px, 2.2vw, 26px); font-weight: 600; line-height: 1.25; text-shadow: 0 2px 20px rgb(0 0 0 / .7); }
+.hl__slide::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgb(0 0 0 / .75)); }
+.hl__slide p { z-index: 1; transition: opacity .3s ease; }
+.hl__slide:not(.is-on) p { opacity: 0; }
+.hl__bar { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 24px; }
+.hl__tabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--chip); overflow-x: auto; scrollbar-width: none; }
+.hl__tabs button { flex: none; min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: none; color: var(--mute); font-size: 14px; cursor: pointer; }
+.hl__tabs button[aria-selected="true"] { background: var(--fg); color: #fff; }
+.hl__play { display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--chip); cursor: pointer; }
+.hl__play svg { width: 18px; height: 18px; }
+
+/* ---- Stat tiles ---- */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 48px; }
+.stat { padding: 28px 24px; border-radius: var(--radius); background: var(--card); }
+.stat b { display: block; font-size: clamp(40px, 4.6vw, 56px); line-height: 1; letter-spacing: -.03em; font-weight: 700; background: linear-gradient(120deg, var(--fg) 35%, var(--red)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stat span { display: block; margin-top: 10px; color: var(--mute); font-size: 15px; line-height: 1.35; }
+
+/* ---- Closer look ---- */
+.look { text-align: center; }
+.look__stage { position: relative; max-width: 900px; margin: 40px auto 0; aspect-ratio: 1 / 1; max-height: 70vh; border-radius: var(--radius); background: var(--photo); overflow: hidden; }
+.look__stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; transition: opacity .5s ease; }
+.look__stage img.is-off { opacity: 0; }
+.look__stage model-viewer { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--photo); --poster-color: #f5f5f7; }
+.look__ctrl { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; margin-top: 22px; }
+.look__colors { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 999px; background: var(--chip); font-size: 14px; }
+.look__colors button { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px transparent; }
+.look__colors button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+.look__colors .c-black { background: radial-gradient(circle at 30% 30%, #5a5a5f, #111 70%); }
+.look__colors .c-red { background: radial-gradient(circle at 30% 30%, #ff5a6a, #b0001a 70%); }
+.look__3d { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--chip); font-size: 14px; cursor: pointer; }
+.look__3d svg { width: 18px; height: 18px; }
+
+/* ---- Feature stories ---- */
+.story { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(32px, 6vw, 80px); align-items: center; }
+.story + .story { margin-top: clamp(90px, 11vw, 150px); }
+.story--flip .story__media { order: 2; }
+.story__media { border-radius: var(--radius); overflow: hidden; background: var(--card); }
+.story__media img { width: 100%; aspect-ratio: 1600 / 1034; object-fit: cover; }
+.story__eyebrow { margin: 0 0 10px; color: var(--red-ink); font-size: 15px; font-weight: 600; }
+.story h3 { margin: 0; font-size: clamp(30px, 3.8vw, 44px); line-height: 1.08; letter-spacing: -.02em; }
+.story p { margin: 16px 0 0; color: var(--mute); font-size: 19px; line-height: 1.45; }
+.story p b { color: var(--fg); font-weight: 600; }
+.readouts { display: flex; flex-wrap: wrap; gap: 28px; margin: 28px 0 0; padding: 0; list-style: none; }
+.readouts b { display: block; font-size: 40px; line-height: 1; letter-spacing: -.03em; font-weight: 700; }
+.readouts span { display: block; margin-top: 6px; color: var(--mute); font-size: 14px; }
+
+/* ---- Space ---- */
+.space { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 6vw, 80px); align-items: center; }
+.space__img { border-radius: var(--radius); background: var(--photo); overflow: hidden; }
+.space__img img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+
+/* ---- Ecosystem rail ---- */
+.rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: 16px; margin-top: 40px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 4px; }
+.rail::-webkit-scrollbar { display: none; }
+.acard { scroll-snap-align: start; display: flex; flex-direction: column; border-radius: var(--radius); background: var(--card); overflow: hidden; text-decoration: none; transition: transform .3s ease; }
+.acard:hover { transform: translateY(-4px); }
+.acard img { aspect-ratio: 4 / 3; object-fit: contain; background: var(--photo); padding: 14px; }
+.acard div { padding: 18px 20px 22px; }
+.acard b { display: block; font-size: 17px; }
+.acard span { display: block; margin-top: 4px; color: var(--mute); font-size: 14px; }
+
+/* ---- Which package ---- */
+.which { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 48px; }
+.wcard { display: flex; flex-direction: column; padding: 28px; border-radius: var(--radius); background: var(--card); text-align: center; }
+.wcard img { aspect-ratio: 1; object-fit: contain; border-radius: 18px; background: var(--photo); mix-blend-mode: multiply; }
+.wcard h3 { margin: 22px 0 6px; font-size: 24px; letter-spacing: -.01em; }
+.wcard p { margin: 0; color: var(--mute); font-size: 15px; }
+.wcard .price { margin: 14px 0 18px; color: var(--fg); font-size: 17px; font-weight: 600; }
+.wcard .price s { color: var(--mute); font-weight: 400; margin-left: 6px; }
+.wcard ul { margin: 22px 0 0; padding: 0; list-style: none; text-align: left; font-size: 14px; color: var(--mute); }
+.wcard li { padding: 12px 0; border-top: 1px solid var(--line); }
+.wcard li b { color: var(--fg); font-weight: 600; }
+.wcard .btn { margin-top: auto; }
+.wcard__foot { margin-top: auto; padding-top: 22px; }
+
+/* ---- Why buy ---- */
+.why { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 40px; }
+.why li { list-style: none; padding: 28px 24px; border-radius: var(--radius); background: var(--card); }
+.why svg { width: 34px; height: 34px; color: var(--red-ink); }
+.why b { display: block; margin-top: 18px; font-size: 19px; line-height: 1.25; }
+.why span { display: block; margin-top: 8px; color: var(--mute); font-size: 15px; }
+.why ul { margin: 0; padding: 0; }
+
+/* ---- FAQ ---- */
+.faq details { border-top: 1px solid var(--line); }
+.faq details:last-of-type { border-bottom: 1px solid var(--line); }
+.faq summary { display: flex; justify-content: space-between; gap: 16px; padding: 22px 0; font-size: 20px; font-weight: 600; cursor: pointer; list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font-weight: 300; font-size: 28px; line-height: .8; color: var(--mute); }
+.faq details[open] summary::after { content: "–"; }
+.faq details p { margin: 0 0 22px; max-width: 70ch; color: var(--mute); }
+
+/* ---- Final CTA ---- */
+.end { text-align: center; }
+.end img { max-width: 760px; margin: 40px auto 0; border-radius: var(--radius); }
+.foot { padding: 28px 0 60px; color: var(--mute); font-size: 12px; border-top: 1px solid var(--line); }
+.demo-note { margin: 0; padding: 12px 20px; background: #fff8e1; color: #5b4a00; font-size: 13px; text-align: center; }
+
+@media (max-width: 899px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .story, .space { grid-template-columns: minmax(0, 1fr); }
+  .story--flip .story__media { order: 0; }
+  .which { grid-template-columns: minmax(0, 1fr); max-width: 440px; margin-inline: auto; }
+  .why { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hl__stage { aspect-ratio: 4 / 5; }
+}
+@media (max-width: 599px) {
+  body { font-size: 16px; }
+  .lnav__name { font-size: 17px; }
+  .lnav__links { gap: 14px; }
+  .lnav__links a[href="#which"] { display: none; }
+  .hero__img img { aspect-ratio: 4 / 5; }
+  .hl__slide p { left: 20px; right: 20px; bottom: 20px; }
+  .hl__bar { justify-content: flex-start; }
+  .hl__tabs { flex: 1; }
+  .why { grid-template-columns: minmax(0, 1fr); }
+  .readouts b { font-size: 34px; }
+}
+</style>
+</head>
+<body>
+
+<p class="demo-note">Demo for internal review: real photos, prices and specs from ritfitsports.com. Buttons lead to the buy-flow demo.</p>
+
+<nav class="lnav" aria-label="M1 PRO">
+  <div class="wrap">
+    <span class="lnav__name">M1 PRO Home Gym</span>
+    <span class="lnav__links">
+      <a href="#top" aria-current="page">Overview</a>
+      <a href="#which">Compare packages</a>
+      <a class="pill" href="m1-pro-package-buy.html">Buy</a>
+    </span>
+  </div>
+</nav>
+
+<main id="top">
+  <!-- Hero -->
+  <section class="hero" aria-labelledby="hero-h">
+    <div class="wrap">
+      <p class="hero__eyebrow">Home Gym Package</p>
+      <h1 class="hero__h" id="hero-h">M1 PRO</h1>
+      <p class="hero__sub">Your whole gym. One frame.</p>
+      <p class="hero__price">From $2,399.99 or from $200/mo.*</p>
+      <div class="hero__cta">
+        <a class="btn" href="m1-pro-package-buy.html">Buy</a>
+        <a class="link" href="#highlights">Get the highlights</a>
+      </div>
+    </div>
+    <div class="hero__img">
+      <img src="https://cdn.shopify.com/s/files/1/2350/9323/files/7._1_5b923e48-041c-433a-b64e-e6ca9fbef3b5.jpg?width=2000" alt="M1 PRO home gym with bench and plates in a home gym" width="1600" height="1600" fetchpriority="high">
+    </div>
+  </section>
+
+  <!-- Highlights -->
+  <section class="sec" id="highlights" aria-labelledby="hl-h">
+    <div class="wrap">
+      <h2 class="h2 rv" id="hl-h">Get the highlights.</h2>
+      <div class="hl rv" data-hl>
+        <div class="hl__stage">
+          <div class="hl__slide is-on" id="hl-1" role="tabpanel" aria-labelledby="hl-t1"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_CABLE.jpg?width=1600" alt="Cable crossover on the M1 PRO" loading="lazy"><p>A cable crossover with 15 positions and a 2:1 pulley ratio.</p></div>
+          <div class="hl__slide" id="hl-2" role="tabpanel" aria-labelledby="hl-t2" hidden><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_CHEST_PRESS.jpg?width=1600" alt="Bench press on the Smith bar" loading="lazy"><p>A Smith system on linear bearings, rated up to 1,500 lb.</p></div>
+          <div class="hl__slide" id="hl-3" role="tabpanel" aria-labelledby="hl-t3" hidden><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/1600_1034.jpg?width=1600" alt="Pull-ups on the M1 PRO" loading="lazy"><p>A pull-up bar with a 28 mm grip and a 60 mm upward bend.</p></div>
+          <div class="hl__slide" id="hl-4" role="tabpanel" aria-labelledby="hl-t4" hidden><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_BACK_WEIGHT_STORAGE_2_2.jpg?width=1600" alt="Plate storage on the back of the M1 PRO" loading="lazy"><p>Storage for 3 Olympic bars, 6 plate holders and 4 top hooks.</p></div>
+          <div class="hl__slide" id="hl-5" role="tabpanel" aria-labelledby="hl-t5" hidden><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_CABLE_HOUSING.jpg?width=1600" alt="Top beam detail of the M1 PRO" loading="lazy"><p>Fan-shaped details, an R-shaped hollow beam and a stainless steel logo.</p></div>
+        </div>
+        <div class="hl__bar">
+          <div class="hl__tabs" role="tablist" aria-label="Highlights">
+            <button type="button" role="tab" id="hl-t1" aria-controls="hl-1" aria-selected="true">Cable crossover</button>
+            <button type="button" role="tab" id="hl-t2" aria-controls="hl-2" aria-selected="false" tabindex="-1">Smith system</button>
+            <button type="button" role="tab" id="hl-t3" aria-controls="hl-3" aria-selected="false" tabindex="-1">Pull-ups</button>
+            <button type="button" role="tab" id="hl-t4" aria-controls="hl-4" aria-selected="false" tabindex="-1">Storage</button>
+            <button type="button" role="tab" id="hl-t5" aria-controls="hl-5" aria-selected="false" tabindex="-1">Design</button>
+          </div>
+          <button type="button" class="hl__play" data-hl-play aria-label="Pause highlights">
+            <svg data-ic-pause viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+            <svg data-ic-play viewBox="0 0 24 24" fill="currentColor" hidden><path d="M8 5.5v13l11-6.5z"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- All-in-one -->
+  <section class="sec sec--panel" aria-labelledby="aio-h">
+    <div class="wrap">
+      <h2 class="h2 rv" id="aio-h">Everything a home gym needs.<br><span class="mute">Built into one frame.</span></h2>
+      <p class="lead rv">Squats, presses and rows on the Smith bar. Crossovers, pulldowns and curls on the cables. Pull-ups and dips on the frame. The package adds <b>a weight stack and a bench</b>, so you can start training the day it's built.</p>
+      <div class="stats">
+        <div class="stat rv"><b>1,500 lb</b><span>Smith system capacity</span></div>
+        <div class="stat rv"><b>15</b><span>Cable pulley positions</span></div>
+        <div class="stat rv"><b>11</b><span>Smith bar height settings</span></div>
+        <div class="stat rv"><b>2:1</b><span>Pulley ratio for smooth cable work</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Closer look -->
+  <section class="sec look" aria-labelledby="look-h">
+    <div class="wrap">
+      <h2 class="h2 rv" id="look-h">Take a closer look.</h2>
+      <div class="look__stage rv" data-look>
+        <img data-look-img="Black" src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_PRO_d91a4201-5438-4b02-b666-749e4a1ff594.jpg?width=1400" alt="M1 PRO package in black" loading="lazy">
+        <img data-look-img="Red" class="is-off" src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_PRO_d06747cd-ab75-4b67-86b3-8a1bb5b4cb37.jpg?width=1400" alt="M1 PRO package in red" loading="lazy">
+      </div>
+      <div class="look__ctrl">
+        <div class="look__colors" role="group" aria-label="Rack color">
+          <button type="button" class="c-black" aria-pressed="true" data-color="Black" aria-label="Black"></button>
+          <button type="button" class="c-red" aria-pressed="false" data-color="Red" aria-label="Red"></button>
+          <span data-color-name>Black</span>
+        </div>
+        <button type="button" class="look__3d" data-3d>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+          <span>View in 3D</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stories -->
+  <section class="sec sec--panel" aria-label="Features">
+    <div class="wrap">
+      <article class="story">
+        <div class="story__media rv"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_CABLE.jpg?width=1400" alt="" loading="lazy"></div>
+        <div class="rv">
+          <p class="story__eyebrow">Cable crossover</p>
+          <h3>Smooth from the first rep to the last.</h3>
+          <p>Dual slide rails, stainless steel composite and high-strength steel cables keep every pull smooth. Move the pulleys for <b>low and high crossovers, chest presses, rows, pushdowns and overhead extensions</b>.</p>
+          <ul class="readouts"><li><b>15</b><span>Adjustable positions</span></li><li><b>2:1</b><span>Pulley ratio</span></li></ul>
+        </div>
+      </article>
+
+      <article class="story story--flip">
+        <div class="story__media rv"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_CHEST_PRESS.jpg?width=1400" alt="" loading="lazy"></div>
+        <div class="rv">
+          <p class="story__eyebrow">Smith system</p>
+          <h3>Heavy days, handled.</h3>
+          <p>Linear bearings and spring protection give the Smith bar a guided, secure path, so you can <b>push heavy squats and presses on your own</b>.</p>
+          <ul class="readouts"><li><b>1,500 lb</b><span>Rated capacity</span></li><li><b>11</b><span>Height settings</span></li></ul>
+        </div>
+      </article>
+
+      <article class="story">
+        <div class="story__media rv"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/1600_1034.jpg?width=1400" alt="" loading="lazy"></div>
+        <div class="rv">
+          <p class="story__eyebrow">Pull-up bar</p>
+          <h3>A grip made for more reps.</h3>
+          <p>An ergonomic 28 mm bar with a 60 mm upward bend gives you more height and <b>several grip positions</b> for pull-ups and chin-ups.</p>
+          <ul class="readouts"><li><b>28 mm</b><span>Grip diameter</span></li><li><b>60 mm</b><span>Upward bend</span></li></ul>
+        </div>
+      </article>
+
+      <article class="story story--flip">
+        <div class="story__media rv"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_COLUMN_2.jpg?width=1400" alt="" loading="lazy"></div>
+        <div class="rv">
+          <p class="story__eyebrow">Flexibility and safety</p>
+          <h3>Set it up your way.</h3>
+          <p>Large adjustment holes on the uprights move the <b>J-hooks, safety bars and dip bars</b> to exactly where you need them.</p>
+          <ul class="readouts"><li><b>12</b><span>Adjustment holes</span></li><li><b>287 lb</b><span>Per J-hook</span></li></ul>
+        </div>
+      </article>
+
+      <article class="story">
+        <div class="story__media rv"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_BACK_WEIGHT_STORAGE_2_2.jpg?width=1400" alt="" loading="lazy"></div>
+        <div class="rv">
+          <p class="story__eyebrow">Storage</p>
+          <h3>A place for every plate.</h3>
+          <p>Storage built into the back of the frame keeps the floor clear: <b>plate holders, an Olympic bar rack and top hooks</b> for handles and bands.</p>
+          <ul class="readouts"><li><b>6</b><span>Plate holders</span></li><li><b>3</b><span>Olympic bars</span></li><li><b>4</b><span>Top hooks</span></li></ul>
+        </div>
+      </article>
+
+      <article class="story story--flip">
+        <div class="story__media rv"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_CABLE_HOUSING.jpg?width=1400" alt="" loading="lazy"></div>
+        <div class="rv">
+          <p class="story__eyebrow">Design</p>
+          <h3>Looks as good as it lifts.</h3>
+          <p>Fan-shaped details, an R-shaped hollow beam, clean cable routing and a <b>stainless steel logo</b>. Made for home gyms you want to show off.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Space -->
+  <section class="sec" aria-labelledby="space-h">
+    <div class="wrap space">
+      <div class="space__img rv"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1PRO_312794f2-23ef-4ed5-bd93-a9222bdaee76.jpg?width=1200" alt="M1 PRO with its dimensions" loading="lazy"></div>
+      <div class="rv">
+        <h2 class="h2" id="space-h">Will it fit?<br><span class="mute">Measure once.</span></h2>
+        <ul class="readouts"><li><b>85.3″</b><span>Rack height, with pull-up bar</span></li><li><b>79.1″</b><span>Rack length, with Smith bar</span></li></ul>
+        <p class="lead">Leave headroom above the pull-up bar and space around the frame for the bench and cable work. Full dimensions are on the product page.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ecosystem -->
+  <section class="sec sec--panel" aria-labelledby="eco-h">
+    <div class="wrap">
+      <h2 class="h2 rv" id="eco-h">Build it out.<br><span class="mute">Attachments made for M1 PRO.</span></h2>
+      <div class="rail rv">
+        <a class="acard" href="m1-pro-package-buy.html#adds"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/e45e4da3e359c66ae111cefdd8bb0dbe.jpg?width=500" alt="" loading="lazy"><div><b>LDM1 Lat Pulldown</b><span>$89.99</span></div></a>
+        <a class="acard" href="m1-pro-package-buy.html#adds"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/P1g_39058055-7cec-405c-82f7-4f4990cd5249.jpg?width=500" alt="" loading="lazy"><div><b>LPM1 Lat Pulldown & Leg Holder</b><span>$169.99</span></div></a>
+        <a class="acard" href="m1-pro-package-buy.html#adds"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/P1g_4cb9cc5e-27a9-4d3e-994e-0250f522e163.jpg?width=500" alt="" loading="lazy"><div><b>TAM1 Tornado Arm</b><span>$219.99</span></div></a>
+        <a class="acard" href="m1-pro-package-buy.html#adds"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/1_432ebf19-529a-48b2-98d4-5cc2a7b2ed53.jpg?width=500" alt="" loading="lazy"><div><b>LAM1 Adjustable Lever Arm</b><span>$239.99</span></div></a>
+        <a class="acard" href="m1-pro-package-buy.html#adds"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/1_a12a5947-2eb8-4e06-8689-b60b694dd61e.jpg?width=500" alt="" loading="lazy"><div><b>RTM1 Dual Ratio Kit</b><span>$79.99</span></div></a>
+        <a class="acard" href="m1-pro-package-buy.html#adds"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/1M1_1.jpg?width=500" alt="" loading="lazy"><div><b>PBM1 Pegboard</b><span>$79.99</span></div></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Which package -->
+  <section class="sec" id="which" aria-labelledby="which-h">
+    <div class="wrap">
+      <h2 class="h2 rv" id="which-h">Which package is right for you?</h2>
+      <div class="which">
+        <article class="wcard rv">
+          <img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_PRO_d91a4201-5438-4b02-b666-749e4a1ff594.jpg?width=600" alt="" loading="lazy">
+          <h3>Machine + stack + bench</h3>
+          <p>For lifters who already own plates.</p>
+          <p class="price">$2,399.99<s>$2,599.99</s></p>
+          <div class="wcard__foot"><a class="btn" href="m1-pro-package-buy.html#pkg-none">Buy</a></div>
+          <ul><li><b>Weight stack</b> for the cables</li><li><b>Bench</b> included</li><li>No plates</li></ul>
+        </article>
+        <article class="wcard rv">
+          <img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_PRO_260lb_4bc57b02-b6fe-4c90-af55-38538e8d4f49.jpg?width=600" alt="" loading="lazy">
+          <h3>+ 260 lb plates</h3>
+          <p>Everything you need on day one.</p>
+          <p class="price">$2,999.99</p>
+          <div class="wcard__foot"><a class="btn" href="m1-pro-package-buy.html#pkg-260">Buy</a></div>
+          <ul><li><b>Weight stack</b> for the cables</li><li><b>Bench</b> included</li><li><b>260 lb</b> plate set</li></ul>
+        </article>
+        <article class="wcard rv">
+          <img src="https://cdn.shopify.com/s/files/1/2350/9323/files/3._M1_PRO_370lb.jpg?width=600" alt="" loading="lazy">
+          <h3>+ 370 lb plates</h3>
+          <p>Room to grow into heavy lifts.</p>
+          <p class="price">$3,399.99</p>
+          <div class="wcard__foot"><a class="btn" href="m1-pro-package-buy.html#pkg-370">Buy</a></div>
+          <ul><li><b>Weight stack</b> for the cables</li><li><b>Bench</b> included</li><li><b>370 lb</b> plate set</li></ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Why buy -->
+  <section class="sec sec--panel" aria-labelledby="why-h">
+    <div class="wrap">
+      <h2 class="h2 rv" id="why-h">Why buy from RitFit.</h2>
+      <ul class="why">
+        <li class="rv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 6h11v10h-11zM13.5 9.5h4l3 3.5v3h-7z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg><b>Free shipping</b><span>In the continental US. Ships in 2–3 days.</span></li>
+        <li class="rv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><b>Pay over time</b><span>Monthly payments with Shop Pay installments.</span></li>
+        <li class="rv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3l7.5 3v5.6c0 4.7-3.2 8.2-7.5 9.4-4.3-1.2-7.5-4.7-7.5-9.4V6z"/><path d="M8.8 12l2.3 2.3 4.2-4.6"/></svg><b>HSA / FSA eligible</b><span>Through Truemed, for qualifying customers.</span></li>
+        <li class="rv"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg><b>4.7 out of 5</b><span>From 42 owner reviews.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="sec faq" aria-labelledby="faq-h">
+    <div class="wrap">
+      <h2 class="h2 rv" id="faq-h">Questions? Answers.</h2>
+      <div style="margin-top:32px">
+        <details><summary>What's included in the package?</summary><p>The M1 PRO Smith machine with cable crossover, its weight stack and a bench. Choose no plates, a 260 lb set or a 370 lb set on the buy page.</p></details>
+        <details><summary>Do I need plates if there's a weight stack?</summary><p>The weight stack drives the cable stations. The Smith bar uses plates. If you already own plates, the no-plates package saves you the cost.</p></details>
+        <details><summary>How does it ship?</summary><p>Free shipping in the continental US, shipped within 2–3 days. The machine, stack and bench arrive in 7 boxes; plate sets add their own boxes.</p></details>
+        <details><summary>Can I add attachments later?</summary><p>Yes. Every M1 PRO attachment is sold separately and can be added at any time.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- Final CTA -->
+  <section class="sec sec--panel end" aria-labelledby="end-h">
+    <div class="wrap">
+      <h2 class="h2 rv" id="end-h">M1 PRO.<br><span class="mute">Train everything at home.</span></h2>
+      <div class="hero__cta rv">
+        <a class="btn" href="m1-pro-package-buy.html">Buy</a>
+        <a class="link" href="#which">Compare packages</a>
+      </div>
+      <img class="rv" src="https://cdn.shopify.com/s/files/1/2350/9323/files/6..jpg?width=1400" alt="M1 PRO with plates loaded on the storage" loading="lazy">
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">* Estimate: package price divided by 12 monthly payments, for illustration only. Actual Shop Pay terms are shown at checkout. Capacities and dimensions from the M1 PRO product data.</div>
+</footer>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Reveal on scroll (a short rise; content is visible at rest)
+  document.documentElement.classList.add('js');
+  const items = $$('.rv');
+  if ('IntersectionObserver' in window && !reduce) {
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
+    }), { rootMargin: '0px 0px -10% 0px' });
+    items.forEach((el) => io.observe(el));
+  } else items.forEach((el) => el.classList.add('is-in'));
+
+  // Highlights: tabs with auto-advance (pauses on interaction, off with reduced motion)
+  const tabs = $$('[role="tab"]', $('[data-hl]'));
+  const slides = tabs.map((t) => document.getElementById(t.getAttribute('aria-controls')));
+  let current = 0;
+  let playing = !reduce;
+  let timer;
+  function show(i, focus) {
+    current = (i + tabs.length) % tabs.length;
+    tabs.forEach((t, n) => {
+      const on = n === current;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      slides[n].hidden = false;
+      slides[n].classList.toggle('is-on', on);
+      if (!on) setTimeout(() => { if (!slides[n].classList.contains('is-on')) slides[n].hidden = true; }, 650);
+    });
+    if (focus) tabs[current].focus();
+    tabs[current].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  function schedule() {
+    clearTimeout(timer);
+    if (playing) timer = setTimeout(() => { show(current + 1); schedule(); }, 5000);
+  }
+  function setPlaying(on) {
+    playing = on;
+    const btn = $('[data-hl-play]');
+    btn.setAttribute('aria-label', on ? 'Pause highlights' : 'Play highlights');
+    $('[data-ic-pause]').hidden = !on;
+    $('[data-ic-play]').hidden = on;
+    schedule();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => { show(i); setPlaying(false); });
+    t.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show(current + (e.key === 'ArrowRight' ? 1 : -1), true); setPlaying(false); }
+    });
+  });
+  $('[data-hl-play]').addEventListener('click', () => setPlaying(!playing));
+  // Only run while the gallery is on screen
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([e]) => { if (e.isIntersecting) schedule(); else clearTimeout(timer); }).observe($('[data-hl]'));
+  }
+  setPlaying(playing);
+
+  // Closer look: color swap, 3D model loaded only when asked for
+  $$('[data-color]').forEach((b) => b.addEventListener('click', () => {
+    $$('[data-color]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    $$('[data-look-img]').forEach((img) => img.classList.toggle('is-off', img.dataset.lookImg !== b.dataset.color));
+    $('[data-color-name]').textContent = b.dataset.color;
+    $('model-viewer')?.remove();
+    $('[data-3d] span').textContent = 'View in 3D';
+  }));
+  $('[data-3d]').addEventListener('click', () => {
+    const stage = $('[data-look]');
+    const existing = $('model-viewer', stage);
+    if (existing) { existing.remove(); $('[data-3d] span').textContent = 'View in 3D'; return; }
+    if (!customElements.get('model-viewer')) {
+      const s = document.createElement('script');
+      s.type = 'module';
+      s.src = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js';
+      document.head.appendChild(s);
+    }
+    const mv = document.createElement('model-viewer');
+    mv.setAttribute('src', 'https://cdn.shopify.com/3d/models/o/4c99f47b0fbb8751/M1_3d_gbl.glb');
+    mv.setAttribute('ios-src', 'https://cdn.shopify.com/3d/models/o/09e506f9c6ec270a/M1_3d_gbl.usdz');
+    mv.setAttribute('poster', 'https://cdn.shopify.com/s/files/1/2350/9323/files/preview_images/M1_3d_gbl.jpg?width=1200');
+    mv.setAttribute('alt', '3D model of the M1 PRO');
+    mv.setAttribute('camera-controls', '');
+    mv.setAttribute('auto-rotate', '');
+    mv.setAttribute('ar', '');
+    mv.setAttribute('shadow-intensity', '1');
+    stage.appendChild(mv);
+    $('[data-3d] span').textContent = 'Back to photo';
+  });
+})();
+</script>
+</body>
+</html>

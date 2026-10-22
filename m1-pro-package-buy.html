@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Buy M1 PRO Home Gym Package</title>
+<style>
+/* Buy flow (Apple "buy iPhone" pattern): sticky photo of the exact build on the left, one question per step on the
+   right, each step unlocking the next, an explainer behind every hard choice, a live summary and a sticky total. */
+:root {
+  --bg: #ffffff;
+  --panel: #f5f5f7;
+  --ink: #1d1d1f;
+  --mute: #6e6e73;
+  --line: #d2d2d7;
+  --red: #cd001a;
+  --green: #1a7f37;
+  --focus: #0071e3;
+  --radius: 18px;
+  --wrap: 1180px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 120px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.47 var(--font); -webkit-font-smoothing: antialiased; }
+img { display: block; max-width: 100%; }
+a { color: inherit; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.wrap { max-width: var(--wrap); margin-inline: auto; padding-inline: max(20px, env(safe-area-inset-left, 0px)); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- Local nav: product name, Overview / Buy (the two pages of the funnel) ---- */
+.lnav { position: sticky; top: 0; z-index: 30; background: rgb(255 255 255 / .82); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid rgb(0 0 0 / .08); }
+.lnav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; }
+.lnav__name { font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+.lnav__links { display: flex; align-items: center; gap: 20px; font-size: 13px; }
+.lnav__links a { text-decoration: none; color: var(--mute); }
+.lnav__links a[aria-current] { color: var(--ink); }
+.ribbon { background: var(--panel); text-align: center; font-size: 14px; padding: 12px 20px; color: var(--ink); }
+.ribbon a { color: var(--focus); }
+
+/* ---- Title ---- */
+.head { padding: 40px 0 24px; }
+.eyebrow { color: var(--red); font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+.h1 { font-size: clamp(32px, 4.6vw, 48px); line-height: 1.08; letter-spacing: -.02em; font-weight: 700; margin: 0; }
+.head__price { margin: 10px 0 0; font-size: 17px; color: var(--ink); }
+.head__price s { color: var(--mute); margin-left: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--mute); }
+.chips li { display: flex; align-items: center; gap: 6px; }
+.chips svg { width: 18px; height: 18px; color: var(--ink); }
+
+/* ---- Layout: sticky media left, steps right ---- */
+.flow { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; align-items: start; padding-bottom: 56px; }
+.media { position: sticky; top: 76px; }
+.media__stage { position: relative; aspect-ratio: 1 / 1; border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.media__stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; transition: opacity .35s ease; }
+.media__stage img.is-out { opacity: 0; }
+.media__cap { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: 14px; color: var(--mute); }
+.media__cap b { color: var(--ink); font-weight: 600; }
+.media__thumbs { display: flex; gap: 10px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; }
+.media__thumbs button { flex: none; width: 72px; height: 72px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; }
+.media__thumbs button[aria-pressed="true"] { border: 2px solid var(--ink); padding: 3px; }
+.media__thumbs img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+
+/* ---- Steps ---- */
+.step { border: 0; margin: 0 0 56px; padding: 0; min-width: 0; transition: opacity .3s ease; }
+.step[disabled] { opacity: .38; }
+.step legend { padding: 0; margin-bottom: 18px; font-size: 24px; line-height: 1.17; font-weight: 600; letter-spacing: -.01em; }
+.step legend span { color: var(--mute); }
+.step__n { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--mute); }
+.opts { display: grid; gap: 12px; }
+.opts--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.opt { position: relative; display: block; cursor: pointer; }
+.opt input { position: absolute; opacity: 0; pointer-events: none; }
+.opt__box { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 84px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); transition: border-color .2s ease, box-shadow .2s ease; }
+.opt:hover .opt__box { border-color: #86868b; }
+.opt input:checked + .opt__box { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.opt input:focus-visible + .opt__box { outline: 2px solid var(--focus); outline-offset: 3px; }
+.step[disabled] .opt { cursor: default; }
+.opt__name { display: block; font-weight: 600; font-size: 17px; }
+.opt__sub { display: block; margin-top: 2px; font-size: 14px; color: var(--mute); }
+.opt__price { flex: none; text-align: right; font-size: 14px; }
+.opt__price b { display: block; font-size: 17px; font-weight: 600; }
+.opt__price s { color: var(--mute); }
+.opt__tag { position: absolute; top: -9px; left: 16px; padding: 2px 8px; border-radius: 999px; background: var(--red); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.swatch { display: inline-block; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18); }
+.swatch--black { background: radial-gradient(circle at 30% 30%, #4a4a4f, #111113 70%); }
+.swatch--red { background: radial-gradient(circle at 30% 30%, #ff4d5e, #b0001a 70%); }
+.opt__box--swatch { justify-content: flex-start; gap: 14px; min-height: 64px; }
+
+/* Explainer link card under a step ("Need help choosing?") */
+.help { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-top: 14px; padding: 18px 20px; border-radius: 14px; background: var(--panel); font-size: 14px; }
+.help b { display: block; font-size: 15px; }
+.help p { margin: 2px 0 0; color: var(--mute); }
+.help button { flex: none; display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--focus); font-size: 14px; cursor: pointer; padding: 0; }
+.help button svg { width: 16px; height: 16px; }
+.help button:disabled { color: var(--mute); cursor: default; }
+
+/* Inline explanation card (Apple's "Get $35–$885 for your trade-in" cards) */
+.note { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; margin: 0 0 18px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; font-size: 14px; }
+.note svg { width: 28px; height: 28px; color: var(--red); }
+.note b { display: block; font-size: 15px; }
+.note p { margin: 2px 0 0; color: var(--mute); }
+
+/* Add-ons: check cards with photo */
+.adds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.add { position: relative; display: block; cursor: pointer; }
+.add input { position: absolute; opacity: 0; pointer-events: none; }
+.add__box { display: grid; gap: 8px; height: 100%; padding: 12px 12px 14px; border: 1px solid var(--line); border-radius: 14px; transition: border-color .2s ease, box-shadow .2s ease; }
+.add:hover .add__box { border-color: #86868b; }
+.add input:checked + .add__box { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.add input:focus-visible + .add__box { outline: 2px solid var(--focus); outline-offset: 3px; }
+.add__img { aspect-ratio: 4 / 3; border-radius: 10px; background: var(--panel); overflow: hidden; }
+.add__img img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; padding: 8px; }
+.add__name { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.add__for { font-size: 12px; color: var(--mute); }
+.add__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; }
+.add__check { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); color: transparent; transition: all .2s ease; }
+.add input:checked + .add__box .add__check { border-color: var(--ink); background: var(--ink); color: #fff; }
+.add__check svg { width: 14px; height: 14px; }
+
+/* Delivery facts */
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.facts li { padding: 16px; border-radius: 14px; background: var(--panel); font-size: 13px; color: var(--mute); }
+.facts b { display: block; color: var(--ink); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+
+/* ---- Summary ---- */
+.sum { padding: 72px 0; background: var(--panel); }
+.sum__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+.sum__h { font-size: clamp(28px, 3.6vw, 40px); line-height: 1.1; letter-spacing: -.02em; font-weight: 700; margin: 0 0 8px; }
+.sum__total { font-size: 32px; font-weight: 600; letter-spacing: -.01em; margin: 18px 0 2px; }
+.sum__mo { color: var(--mute); margin: 0; font-size: 15px; }
+.sum__lines { margin: 22px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.sum__lines li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.sum__lines li span:last-child { white-space: nowrap; font-weight: 600; }
+.sum__lines .is-save span:last-child { color: var(--red); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 28px; border: 0; border-radius: 999px; background: var(--red); color: #fff; font-size: 17px; font-weight: 600; text-decoration: none; cursor: pointer; transition: background-color .2s ease; }
+.btn:hover { background: #a80016; }
+.btn:disabled { background: var(--line); color: var(--mute); cursor: default; }
+.btn--ghost { background: none; color: var(--focus); padding: 0 8px; }
+.btn--ghost:hover { background: none; text-decoration: underline; }
+.sum__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 24px; }
+.sum__ship { display: grid; gap: 10px; margin: 22px 0 0; padding: 0; list-style: none; font-size: 14px; }
+.sum__ship li { display: flex; gap: 10px; align-items: flex-start; }
+.sum__ship svg { flex: none; width: 20px; height: 20px; }
+.box { padding: 28px; border-radius: var(--radius); background: var(--bg); }
+.box h3 { margin: 0 0 4px; font-size: 21px; letter-spacing: -.01em; }
+.box > p { margin: 0 0 16px; font-size: 14px; color: var(--mute); }
+.inbox { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.inbox li { display: grid; grid-template-columns: 56px 1fr; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; animation: rise .35s ease both; }
+.inbox li:first-child { border-top: 0; }
+.inbox img { width: 56px; height: 56px; object-fit: contain; border-radius: 10px; background: var(--panel); mix-blend-mode: multiply; }
+.inbox small { display: block; color: var(--mute); font-size: 13px; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+
+/* ---- Which package is right for you (Apple's model compare cards) ---- */
+.which { padding: 80px 0; }
+.which__h { text-align: center; font-size: clamp(28px, 3.6vw, 40px); letter-spacing: -.02em; margin: 0 0 40px; }
+.which__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.wcard { text-align: center; }
+.wcard img { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--panel); border-radius: var(--radius); mix-blend-mode: multiply; }
+.wcard h3 { margin: 18px 0 4px; font-size: 21px; }
+.wcard > p { margin: 0; color: var(--mute); font-size: 14px; min-height: 42px; }
+.wcard__price { margin: 10px 0 14px !important; color: var(--ink) !important; font-weight: 600; }
+.wcard ul { margin: 18px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); font-size: 14px; }
+.wcard li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.wcard li b { display: block; font-size: 22px; letter-spacing: -.01em; }
+.wcard li.is-no { color: var(--mute); }
+
+/* ---- FAQ ---- */
+.faq { padding: 0 0 96px; }
+.faq h2 { font-size: clamp(28px, 3.6vw, 40px); letter-spacing: -.02em; margin: 0 0 24px; }
+.faq details { border-top: 1px solid var(--line); }
+.faq details:last-child { border-bottom: 1px solid var(--line); }
+.faq summary { display: flex; justify-content: space-between; gap: 16px; padding: 20px 0; font-size: 19px; font-weight: 600; cursor: pointer; list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font-weight: 400; font-size: 24px; line-height: 1; color: var(--mute); }
+.faq details[open] summary::after { content: "–"; }
+.faq details p { margin: 0 0 20px; max-width: 70ch; color: var(--mute); }
+
+/* ---- Sticky total bar ---- */
+.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: rgb(255 255 255 / .9); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 1px solid rgb(0 0 0 / .08); transform: translateY(100%); transition: transform .3s ease; }
+.bar.is-on { transform: none; }
+.bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.bar__cfg { min-width: 0; font-size: 13px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar__cfg b { display: block; color: var(--ink); font-size: 17px; }
+.bar .btn { min-height: 42px; padding: 0 20px; font-size: 15px; flex: none; }
+
+/* ---- Explainer dialog ---- */
+dialog.ex { width: min(760px, calc(100% - 32px)); max-height: calc(100% - 48px); padding: 0; border: 0; border-radius: 22px; background: var(--bg); color: var(--ink); box-shadow: 0 30px 80px rgb(0 0 0 / .3); }
+dialog.ex::backdrop { background: rgb(0 0 0 / .45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+dialog.ex[open] { animation: pop .3s cubic-bezier(.2, .8, .2, 1); }
+@keyframes pop { from { opacity: 0; transform: translateY(16px) scale(.98); } }
+.ex__in { padding: 48px 48px 40px; overflow-y: auto; max-height: calc(100vh - 48px); }
+.ex__close { position: sticky; top: 0; float: right; display: grid; place-items: center; width: 36px; height: 36px; margin: -28px -28px 0 0; border: 0; border-radius: 50%; background: var(--panel); cursor: pointer; }
+.ex__close svg { width: 16px; height: 16px; }
+.ex h2 { margin: 0 0 18px; font-size: 32px; line-height: 1.1; letter-spacing: -.02em; }
+.ex h3 { margin: 26px 0 6px; font-size: 19px; }
+.ex p { margin: 0 0 10px; color: #424245; }
+.ex__cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0 6px; }
+.ex__col { padding: 16px; border-radius: 14px; background: var(--panel); font-size: 14px; }
+.ex__col b { display: block; font-size: 17px; margin-bottom: 4px; }
+.ex__col span { display: block; color: var(--mute); }
+.ex__pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.ex__pics figure { margin: 0; }
+.ex__pics img { aspect-ratio: 1; object-fit: contain; width: 100%; border-radius: 14px; background: var(--panel); mix-blend-mode: multiply; }
+.ex__pics figcaption { margin-top: 8px; font-size: 14px; color: var(--mute); text-align: center; }
+.ex table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; }
+.ex th, .ex td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.ex th { color: var(--mute); font-weight: 500; }
+.ex td:last-child, .ex th:last-child { text-align: right; }
+.ex__foot { margin-top: 18px; font-size: 12px; color: var(--mute); }
+
+/* Phone: photo pop-up when an option changes the look while the main photo is off screen */
+.pop { position: fixed; top: 64px; right: 12px; z-index: 28; width: 120px; padding: 6px; border-radius: 16px; background: #fff; box-shadow: 0 12px 30px rgb(0 0 0 / .22); animation: pop .25s ease; }
+.pop[hidden] { display: none; }
+.pop img { aspect-ratio: 1; object-fit: contain; border-radius: 12px; background: var(--panel); mix-blend-mode: multiply; }
+.pop span { display: block; padding: 6px 4px 2px; font-size: 11px; color: var(--mute); text-align: center; }
+
+.toast { position: fixed; left: 50%; bottom: 96px; z-index: 40; transform: translateX(-50%); padding: 12px 18px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 14px; box-shadow: 0 10px 30px rgb(0 0 0 / .25); }
+.toast[hidden] { display: none; }
+.demo-note { margin: 0; padding: 14px 20px; background: #fff8e1; color: #5b4a00; font-size: 13px; text-align: center; }
+
+@media (max-width: 999px) {
+  .flow { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .media { position: static; }
+  .media__stage { aspect-ratio: 4 / 3; }
+  .sum__grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .which__grid { grid-template-columns: minmax(0, 1fr); max-width: 420px; margin-inline: auto; }
+}
+@media (max-width: 599px) {
+  body { font-size: 16px; }
+  .lnav__name { font-size: 17px; white-space: nowrap; }
+  .lnav__links { gap: 16px; }
+  .lnav__links a[href="#which"] { display: none; }
+  .step { margin-bottom: 44px; }
+  .step legend { font-size: 22px; }
+  .opts--2 { grid-template-columns: minmax(0, 1fr); }
+  .adds { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .facts { grid-template-columns: minmax(0, 1fr); }
+  .ex__in { padding: 40px 22px 28px; }
+  .ex__close { margin: -24px -10px 0 0; }
+  .ex__cols { grid-template-columns: minmax(0, 1fr); }
+  .help { flex-direction: column; gap: 8px; }
+  .box { padding: 22px; }
+}
+</style>
+</head>
+<body>
+
+<p class="demo-note">Demo for internal review: real prices, options and photos from ritfitsports.com; Add to cart is not connected.</p>
+
+<nav class="lnav" aria-label="M1 PRO package">
+  <div class="wrap">
+    <span class="lnav__name">M1 PRO Home Gym</span>
+    <span class="lnav__links">
+      <a href="m1-pro-package.html">Overview</a>
+      <a href="#which">Compare packages</a>
+      <a href="#top" aria-current="page">Buy</a>
+    </span>
+  </div>
+</nav>
+<div class="ribbon">Free shipping in the continental US. Ships in 2–3 days. HSA/FSA eligible through Truemed. <a href="#faq">Learn more</a></div>
+
+<main id="top">
+  <header class="head wrap">
+    <p class="eyebrow">Home gym package</p>
+    <h1 class="h1">Buy M1 PRO Home Gym Package</h1>
+    <p class="head__price">From $2,399.99 <s>$2,599.99</s> or from <span data-mo-from>$200.00</span>/mo.*</p>
+    <ul class="chips">
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 6h11v10h-11zM13.5 9.5h4l3 3.5v3h-7z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>Free shipping</li>
+      <li><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>4.7 from 42 reviews</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3l7.5 3v5.6c0 4.7-3.2 8.2-7.5 9.4-4.3-1.2-7.5-4.7-7.5-9.4V6z"/><path d="M8.8 12l2.3 2.3 4.2-4.6"/></svg>HSA/FSA eligible</li>
+    </ul>
+  </header>
+
+  <div class="flow wrap">
+    <!-- Sticky photo of the exact build -->
+    <div class="media" data-media>
+      <div class="media__stage">
+        <img data-stage src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_PRO_d91a4201-5438-4b02-b666-749e4a1ff594.jpg?width=1200" alt="M1 PRO home gym package, black rack and black bench" width="1200" height="1200">
+      </div>
+      <div class="media__cap"><span>Your build: <b data-cap>Black rack · Black bench · No plates</b></span><span data-cap-price>$2,399.99</span></div>
+      <div class="media__thumbs" role="group" aria-label="More photos">
+        <button type="button" aria-pressed="true" data-thumb="build" aria-label="Your build"><img data-thumb-build src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_PRO_d91a4201-5438-4b02-b666-749e4a1ff594.jpg?width=160" alt=""></button>
+        <button type="button" aria-pressed="false" data-thumb="https://cdn.shopify.com/s/files/1/2350/9323/files/1_1db66b81-0219-49f7-8f65-d381c10e70d6.jpg" aria-label="Photo 2"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/1_1db66b81-0219-49f7-8f65-d381c10e70d6.jpg?width=160" alt=""></button>
+        <button type="button" aria-pressed="false" data-thumb="https://cdn.shopify.com/s/files/1/2350/9323/files/2_409e2a13-1b3e-434a-bec6-649a5e7bd183.jpg" aria-label="Photo 3"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/2_409e2a13-1b3e-434a-bec6-649a5e7bd183.jpg?width=160" alt=""></button>
+        <button type="button" aria-pressed="false" data-thumb="https://cdn.shopify.com/s/files/1/2350/9323/files/4._1c112e1f-613a-47db-b646-70da160a81ec.jpg" aria-label="Photo 4"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/4._1c112e1f-613a-47db-b646-70da160a81ec.jpg?width=160" alt=""></button>
+        <button type="button" aria-pressed="false" data-thumb="https://cdn.shopify.com/s/files/1/2350/9323/files/M1PRO_312794f2-23ef-4ed5-bd93-a9222bdaee76.jpg" aria-label="Photo 5"><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1PRO_312794f2-23ef-4ed5-bd93-a9222bdaee76.jpg?width=160" alt=""></button>
+      </div>
+    </div>
+
+    <!-- Steps -->
+    <form class="steps" data-form>
+      <fieldset class="step" data-step="pkg">
+        <legend><span class="step__n">Step 1 of 5</span>Package. <span>How much weight do you train with?</span></legend>
+        <div class="opts">
+          <label class="opt">
+            <input type="radio" name="pkg" value="No Plates">
+            <span class="opt__box">
+              <span><span class="opt__name">Machine + weight stack + bench</span><span class="opt__sub">Bring your own plates for the Smith bar</span></span>
+              <span class="opt__price"><b>$2,399.99</b><s>$2,599.99</s></span>
+            </span>
+            <span class="opt__tag">Save $200</span>
+          </label>
+          <label class="opt">
+            <input type="radio" name="pkg" value="260lb Set">
+            <span class="opt__box">
+              <span><span class="opt__name">+ 260 lb plate set</span><span class="opt__sub">Ready to load on day one</span></span>
+              <span class="opt__price"><b>$2,999.99</b></span>
+            </span>
+          </label>
+          <label class="opt">
+            <input type="radio" name="pkg" value="370lb Set">
+            <span class="opt__box">
+              <span><span class="opt__name">+ 370 lb plate set</span><span class="opt__sub">For heavy squats and presses</span></span>
+              <span class="opt__price"><b>$3,399.99</b></span>
+            </span>
+          </label>
+        </div>
+        <div class="help">
+          <span><b>Not sure how much weight you need?</b><p>See what each package covers and how the stack and plates work together.</p></span>
+          <button type="button" data-ex="ex-pkg">Show more <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></button>
+        </div>
+      </fieldset>
+
+      <fieldset class="step" data-step="rack" disabled>
+        <legend><span class="step__n">Step 2 of 5</span>Rack finish. <span>Pick your color.</span></legend>
+        <div class="opts opts--2">
+          <label class="opt"><input type="radio" name="rack" value="Black"><span class="opt__box opt__box--swatch"><span class="swatch swatch--black"></span><span class="opt__name">Black</span></span></label>
+          <label class="opt"><input type="radio" name="rack" value="Red"><span class="opt__box opt__box--swatch"><span class="swatch swatch--red"></span><span class="opt__name">Red</span></span></label>
+        </div>
+        <div class="help">
+          <span><b>See the finishes side by side</b><p>Both colors on the full package.</p></span>
+          <button type="button" data-ex="ex-color">Show more <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></button>
+        </div>
+      </fieldset>
+
+      <fieldset class="step" data-step="bench" disabled>
+        <legend><span class="step__n">Step 3 of 5</span>Bench. <span>Match it or mix it.</span></legend>
+        <div class="opts opts--2">
+          <label class="opt"><input type="radio" name="bench" value="Black"><span class="opt__box opt__box--swatch"><span class="swatch swatch--black"></span><span class="opt__name">Black</span></span></label>
+          <label class="opt"><input type="radio" name="bench" value="Red"><span class="opt__box opt__box--swatch"><span class="swatch swatch--red"></span><span class="opt__name">Red</span></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="step" id="adds" data-step="adds" disabled>
+        <legend><span class="step__n">Step 4 of 5</span>Attachments. <span>Add them now, or any time later.</span></legend>
+        <div class="note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M17 14v6M14 17h6"/></svg>
+          <span><b>Made for the M1 PRO</b><p>Each one mounts on the M1 PRO frame. They ship in their own box, so you can skip this step and add them later.</p></span>
+        </div>
+        <div class="adds" data-adds></div>
+        <div class="help">
+          <span><b>Which attachments do I need?</b><p>What each one adds to your training.</p></span>
+          <button type="button" data-ex="ex-adds">Show more <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></button>
+        </div>
+      </fieldset>
+
+      <fieldset class="step" data-step="pay" disabled>
+        <legend><span class="step__n">Step 5 of 5</span>Payment. <span>How would you like to pay?</span></legend>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="pay" value="full"><span class="opt__box"><span><span class="opt__name">Pay in full</span><span class="opt__sub">Card or Shop Pay at checkout</span></span><span class="opt__price"><b data-pay-full>$2,399.99</b></span></span></label>
+          <label class="opt"><input type="radio" name="pay" value="monthly"><span class="opt__box"><span><span class="opt__name">Pay monthly</span><span class="opt__sub">Shop Pay installments, decided at checkout</span></span><span class="opt__price"><b data-pay-mo>$200.00/mo.*</b></span></span></label>
+          <label class="opt"><input type="radio" name="pay" value="hsa"><span class="opt__box"><span><span class="opt__name">HSA / FSA</span><span class="opt__sub">Through Truemed, if you qualify</span></span><span class="opt__price"><b>Eligible</b></span></span></label>
+        </div>
+        <div class="help">
+          <span><b>Can I use my HSA or FSA?</b><p>How Truemed works and who qualifies.</p></span>
+          <button type="button" data-ex="ex-hsa">Show more <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></button>
+        </div>
+      </fieldset>
+    </form>
+  </div>
+
+  <!-- Summary -->
+  <section class="sum" id="summary" aria-labelledby="sum-h">
+    <div class="wrap sum__grid">
+      <div>
+        <h2 class="sum__h" id="sum-h">Your M1 PRO home gym. <span style="color:var(--mute)">Make it yours.</span></h2>
+        <p class="sum__total" data-total>$2,399.99</p>
+        <p class="sum__mo" data-total-mo>or from $200.00/mo.*</p>
+        <ul class="sum__lines" data-lines></ul>
+        <div class="sum__cta">
+          <button type="button" class="btn" data-add disabled>Add to cart</button>
+          <button type="button" class="btn btn--ghost" data-save>Save for later</button>
+        </div>
+        <ul class="sum__ship">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 6h11v10h-11zM13.5 9.5h4l3 3.5v3h-7z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg><span><b>Free shipping</b> in the continental US. Ships in 2–3 days, in <span data-boxes>7 boxes</span>.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg><span><b>Need a moment?</b> Save this build and pick up where you left off.</span></li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>What's in the box</h3>
+        <p>Updates with your choices.</p>
+        <ul class="inbox" data-inbox></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Which package -->
+  <section class="which" id="which" aria-labelledby="which-h">
+    <div class="wrap">
+      <h2 class="which__h" id="which-h">Which package is right for you?</h2>
+      <div class="which__grid">
+        <article class="wcard">
+          <img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_PRO_d91a4201-5438-4b02-b666-749e4a1ff594.jpg?width=600" alt="" loading="lazy">
+          <h3>Machine + stack + bench</h3>
+          <p>For lifters who already own plates.</p>
+          <p class="wcard__price">$2,399.99</p>
+          <button type="button" class="btn" data-pick="No Plates">Choose</button>
+          <ul><li><b>Weight stack</b>Selectorized cable training</li><li><b>Bench</b>Included</li><li class="is-no"><b>—</b>No plates for the Smith bar</li><li><b>7 boxes</b>Delivery</li></ul>
+        </article>
+        <article class="wcard">
+          <img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_PRO_260lb_4bc57b02-b6fe-4c90-af55-38538e8d4f49.jpg?width=600" alt="" loading="lazy">
+          <h3>+ 260 lb plates</h3>
+          <p>Everything you need on day one.</p>
+          <p class="wcard__price">$2,999.99</p>
+          <button type="button" class="btn" data-pick="260lb Set">Choose</button>
+          <ul><li><b>Weight stack</b>Selectorized cable training</li><li><b>Bench</b>Included</li><li><b>260 lb</b>Plate set</li><li><b>10 boxes</b>Delivery</li></ul>
+        </article>
+        <article class="wcard">
+          <img src="https://cdn.shopify.com/s/files/1/2350/9323/files/3._M1_PRO_370lb.jpg?width=600" alt="" loading="lazy">
+          <h3>+ 370 lb plates</h3>
+          <p>Room to grow into heavy lifts.</p>
+          <p class="wcard__price">$3,399.99</p>
+          <button type="button" class="btn" data-pick="370lb Set">Choose</button>
+          <ul><li><b>Weight stack</b>Selectorized cable training</li><li><b>Bench</b>Included</li><li><b>370 lb</b>Plate set</li><li><b>Delivery</b>Plate boxes added</li></ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="faq" id="faq" aria-labelledby="faq-h">
+    <div class="wrap">
+      <h2 id="faq-h">Questions? Answers.</h2>
+      <details><summary>How does the package ship?</summary><p>Free shipping in the continental US, and it ships within 2–3 days. The machine, weight stack and bench come in 7 boxes; plate sets add their own boxes. The heaviest box is around 146 lb, so plan for two people when it arrives.</p></details>
+      <details><summary>Can I add attachments later?</summary><p>Yes. Every M1 PRO attachment is sold separately and ships in its own box, so you can start with the package and add the tornado arm, lever arm or lat pulldown when you're ready.</p></details>
+      <details><summary>Do I need plates if the package has a weight stack?</summary><p>The weight stack drives the cable stations. The Smith bar and plate-loaded movements use plates. If you already own plates, the no-plates package saves you the cost.</p></details>
+      <details><summary>Can I pay monthly?</summary><p>Yes, with Shop Pay installments at checkout. The monthly amount and term depend on your approval. The monthly prices on this page are estimates.</p></details>
+      <details><summary>Can I use my HSA or FSA?</summary><p>The package is eligible through Truemed for qualifying customers. You answer a short health survey at checkout, and Truemed confirms eligibility.</p></details>
+      <p class="ex__foot">* Estimate: total divided by 12 monthly payments, for illustration only. Actual Shop Pay terms are shown at checkout.</p>
+    </div>
+  </section>
+</main>
+
+<!-- Sticky total -->
+<div class="bar" data-bar aria-hidden="true">
+  <div class="wrap">
+    <span class="bar__cfg"><b data-bar-total>$2,399.99</b><span data-bar-cfg>Choose your package</span></span>
+    <a class="btn" href="#summary" data-bar-cta>Review build</a>
+  </div>
+</div>
+
+<div class="pop" data-pop hidden><img alt="" data-pop-img><span data-pop-txt></span></div>
+<div class="toast" role="status" data-toast hidden></div>
+
+<!-- Explainers -->
+<dialog class="ex" id="ex-pkg" aria-labelledby="ex-pkg-h">
+  <div class="ex__in">
+    <button type="button" class="ex__close" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2 id="ex-pkg-h">Which package is right for you?</h2>
+    <h3>Key differences</h3>
+    <p>All three packages include the M1 PRO Smith machine with cable crossover, its weight stack and a bench. They only differ in the plates for the Smith bar.</p>
+    <div class="ex__cols">
+      <div class="ex__col"><b>No plates</b><span>$2,399.99</span><span>Best if you already own Olympic plates.</span></div>
+      <div class="ex__col"><b>260 lb set</b><span>$2,999.99</span><span>A full starting set for squats, presses and rows.</span></div>
+      <div class="ex__col"><b>370 lb set</b><span>$3,399.99</span><span>More plates for heavy lower-body work.</span></div>
+    </div>
+    <h3>Shared features</h3>
+    <p>Cable crossover with 15 positions and a 2:1 pulley ratio. A Smith system on linear bearings, rated up to 1,500 lb, with 11 height settings. A pull-up bar with a 28 mm grip, 12 adjustment holes for J-hooks, safety and dip bars, plus storage for 3 Olympic bars and 6 plate holders.</p>
+    <h3>How the stack and plates work together</h3>
+    <p>The weight stack loads the cable stations, so you change resistance with a pin. Plates load the Smith bar and the plate horns. Most people training at home use both.</p>
+  </div>
+</dialog>
+
+<dialog class="ex" id="ex-color" aria-labelledby="ex-color-h">
+  <div class="ex__in">
+    <button type="button" class="ex__close" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2 id="ex-color-h">Two finishes. Same machine.</h2>
+    <div class="ex__pics">
+      <figure><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_PRO_d91a4201-5438-4b02-b666-749e4a1ff594.jpg?width=600" alt="Black rack" loading="lazy"><figcaption>Black</figcaption></figure>
+      <figure><img src="https://cdn.shopify.com/s/files/1/2350/9323/files/M1_PRO_d06747cd-ab75-4b67-86b3-8a1bb5b4cb37.jpg?width=600" alt="Red rack" loading="lazy"><figcaption>Red</figcaption></figure>
+    </div>
+    <p>The finish is the only difference: frame, capacity and parts are identical. Pick the bench color in the next step to match the rack or contrast with it.</p>
+  </div>
+</dialog>
+
+<dialog class="ex" id="ex-adds" aria-labelledby="ex-adds-h">
+  <div class="ex__in">
+    <button type="button" class="ex__close" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2 id="ex-adds-h">Which attachments do I need?</h2>
+    <p>Start with your goals. Every attachment here is made for the M1 PRO and can be added later.</p>
+    <table>
+      <thead><tr><th>If you want to train</th><th>Look at</th><th>Price</th></tr></thead>
+      <tbody>
+        <tr><td>Back and lats, seated</td><td>LDM1 Lat Pulldown</td><td>$89.99</td></tr>
+        <tr><td>Back plus leg-held pulldowns</td><td>LPM1 Lat Pulldown & Leg Holder</td><td>$169.99</td></tr>
+        <tr><td>Rotation and core</td><td>TAM1 Tornado Arm</td><td>$219.99</td></tr>
+        <tr><td>Pressing and rowing arcs</td><td>LAM1 Adjustable Lever Arm</td><td>$239.99</td></tr>
+        <tr><td>Lighter cable work (1:1 and 2:1)</td><td>RTM1 Dual Ratio Kit</td><td>$79.99</td></tr>
+        <tr><td>An organized wall of gear</td><td>PBM1 Pegboard</td><td>$79.99</td></tr>
+      </tbody>
+    </table>
+    <p class="ex__foot">Descriptions are short summaries for this demo; the team should confirm the wording per attachment.</p>
+  </div>
+</dialog>
+
+<dialog class="ex" id="ex-hsa" aria-labelledby="ex-hsa-h">
+  <div class="ex__in">
+    <button type="button" class="ex__close" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2 id="ex-hsa-h">Pay with your HSA or FSA.</h2>
+    <h3>How it works</h3>
+    <p>At checkout, choose Truemed and answer a short health survey. If a licensed provider confirms that exercise equipment supports your health, you can pay with pre-tax HSA or FSA dollars.</p>
+    <h3>Who qualifies</h3>
+    <p>Eligibility is decided by Truemed for each customer. On the live product page, Truemed's own "Learn more" popup gives the details.</p>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const CDN = 'https://cdn.shopify.com/s/files/1/2350/9323/files/';
+  const VARIANTS = {
+    'Black / Black / No Plates': [239999, 259999, 'M1_PRO_d91a4201-5438-4b02-b666-749e4a1ff594.jpg'],
+    'Black / Black / 260lb Set': [299999, 0, 'M1_PRO_260lb_4bc57b02-b6fe-4c90-af55-38538e8d4f49.jpg'],
+    'Black / Black / 370lb Set': [339999, 0, '3._M1_PRO_370lb.jpg'],
+    'Black / Red / No Plates': [239999, 259999, 'M1_PRO_1e0b86a4-c8d0-4763-b684-9a55f23b1f58.jpg'],
+    'Black / Red / 260lb Set': [299999, 0, '5._M1_PRO_260lb.jpg'],
+    'Black / Red / 370lb Set': [339999, 0, '6._M1_PRO_370lb.jpg'],
+    'Red / Black / No Plates': [239999, 259999, 'M1_PRO_d06747cd-ab75-4b67-86b3-8a1bb5b4cb37.jpg'],
+    'Red / Black / 260lb Set': [299999, 0, '8._M1_PRO_260lb.jpg'],
+    'Red / Black / 370lb Set': [339999, 0, '9._M1_PRO_370lb.jpg'],
+    'Red / Red / No Plates': [239999, 259999, '10._M1_PRO.jpg'],
+    'Red / Red / 260lb Set': [299999, 0, '11._M1_PRO_260lb.jpg'],
+    'Red / Red / 370lb Set': [339999, 0, '12._M1_PRO_370lb_c47baa0b-9b2b-4e54-ab79-bee5da326567.jpg'],
+  };
+  const ADDONS = [
+    { id: 'ldm1', name: 'LDM1 Lat Pulldown', price: 8999, img: 'e45e4da3e359c66ae111cefdd8bb0dbe.jpg' },
+    { id: 'lpm1', name: 'LPM1 Lat Pulldown & Leg Holder', price: 16999, img: 'P1g_39058055-7cec-405c-82f7-4f4990cd5249.jpg' },
+    { id: 'tam1', name: 'TAM1 Tornado Arm', price: 21999, img: 'P1g_4cb9cc5e-27a9-4d3e-994e-0250f522e163.jpg' },
+    { id: 'lam1', name: 'LAM1 Adjustable Lever Arm', price: 23999, img: '1_432ebf19-529a-48b2-98d4-5cc2a7b2ed53.jpg' },
+    { id: 'rtm1', name: 'RTM1 Dual Ratio Kit', price: 7999, img: '1_a12a5947-2eb8-4e06-8689-b60b694dd61e.jpg' },
+    { id: 'pbm1', name: 'PBM1 Pegboard', price: 7999, img: '1M1_1.jpg' },
+  ];
+  const PKG_LABEL = { 'No Plates': 'No plates', '260lb Set': '260 lb plates', '370lb Set': '370 lb plates' };
+  const ORDER = ['pkg', 'rack', 'bench', 'adds', 'pay'];
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const money = (c) => '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const img = (file, w) => CDN + file + '?width=' + w;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+  const state = { pkg: null, rack: null, bench: null, adds: new Set(), pay: null, touchedAdds: false };
+
+  // Add-on cards
+  $('[data-adds]').innerHTML = ADDONS.map((a) => `
+    <label class="add">
+      <input type="checkbox" name="adds" value="${a.id}">
+      <span class="add__box">
+        <span class="add__img"><img src="${img(a.img, 400)}" alt="" loading="lazy"></span>
+        <span class="add__name">${a.name}</span>
+        <span class="add__for">Made for M1 PRO</span>
+        <span class="add__row"><span>+${money(a.price)}</span><span class="add__check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span></span>
+      </span>
+    </label>`).join('');
+
+  const key = () => `${state.rack || 'Black'} / ${state.bench || 'Black'} / ${state.pkg || 'No Plates'}`;
+  const variant = () => VARIANTS[key()];
+  const addsTotal = () => ADDONS.filter((a) => state.adds.has(a.id)).reduce((s, a) => s + a.price, 0);
+  const total = () => variant()[0] + addsTotal();
+  const done = () => state.pkg && state.rack && state.bench && state.pay;
+
+  // Unlock steps in order: a step opens once every step before it has an answer (add-ons count once seen)
+  function unlock() {
+    const answered = { pkg: !!state.pkg, rack: !!state.rack, bench: !!state.bench, adds: !!state.bench, pay: !!state.pay };
+    ORDER.forEach((name, i) => {
+      const open = ORDER.slice(0, i).every((prev) => answered[prev]);
+      const fs = $(`[data-step="${name}"]`);
+      fs.disabled = !open;
+    });
+  }
+
+  function setStage(src, alt) {
+    const stage = $('[data-stage]');
+    if (stage.dataset.src === src) return;
+    stage.dataset.src = src;
+    stage.classList.add('is-out');
+    const next = new Image();
+    next.onload = () => { stage.src = src; stage.alt = alt; requestAnimationFrame(() => stage.classList.remove('is-out')); };
+    next.src = src;
+  }
+
+  function caption() {
+    return `${state.rack || 'Black'} rack · ${state.bench || 'Black'} bench · ${PKG_LABEL[state.pkg || 'No Plates']}`;
+  }
+
+  function render(changed) {
+    const v = variant();
+    const cap = caption();
+    const build = img(v[2], 1200);
+    $('[data-cap]').textContent = cap;
+    $('[data-cap-price]').textContent = money(v[0]);
+    $('[data-thumb-build]').src = img(v[2], 160);
+    if ($('[data-thumb="build"]').getAttribute('aria-pressed') === 'true') setStage(build, 'M1 PRO home gym package: ' + cap);
+
+    const t = total();
+    const mo = money(Math.round(t / 12));
+    $('[data-total]').textContent = money(t);
+    $('[data-total-mo]').textContent = `or from ${mo}/mo.*`;
+    $('[data-pay-full]').textContent = money(t);
+    $('[data-pay-mo]').textContent = `${mo}/mo.*`;
+    $('[data-bar-total]').textContent = money(t);
+    $('[data-bar-cfg]').textContent = state.pkg ? cap + (state.adds.size ? ` · ${state.adds.size} attachment${state.adds.size > 1 ? 's' : ''}` : '') : 'Choose your package';
+    $('[data-boxes]').textContent = state.pkg && state.pkg !== 'No Plates' ? '7 boxes plus the plate boxes' : '7 boxes';
+
+    const lines = [[`M1 PRO package · ${cap}`, money(v[0])]];
+    if (v[1]) lines.push(['You save', '−' + money(v[1] - v[0]), 'is-save']);
+    ADDONS.filter((a) => state.adds.has(a.id)).forEach((a) => lines.push([a.name, money(a.price)]));
+    lines.push(['Shipping', 'Free']);
+    $('[data-lines]').innerHTML = lines.map(([a, b, c]) => `<li${c ? ` class="${c}"` : ''}><span>${a}</span><span>${b}</span></li>`).join('');
+
+    const box = [
+      ['M1 PRO Smith machine', 'Cable crossover, Smith bar, pull-up bar', v[2]],
+      ['Weight stack', 'Selectorized stack for the cable stations', v[2]],
+      [`${state.bench || 'Black'} weight bench`, 'Ships in its own box', v[2]],
+    ];
+    if (state.pkg && state.pkg !== 'No Plates') box.push([PKG_LABEL[state.pkg].replace('plates', 'plate set'), 'Olympic plates for the Smith bar', v[2]]);
+    ADDONS.filter((a) => state.adds.has(a.id)).forEach((a) => box.push([a.name, 'Attachment, separate box', a.img]));
+    $('[data-inbox]').innerHTML = box.map(([n, s, f]) => `<li><img src="${img(f, 120)}" alt="" loading="lazy"><span>${n}<small>${s}</small></span></li>`).join('');
+
+    $('[data-add]').disabled = !done();
+    $('[data-add]').textContent = done() ? 'Add to cart' : 'Finish the steps to add to cart';
+    unlock();
+    if (changed === 'rack' || changed === 'bench' || changed === 'pkg') popPhoto(img(v[2], 300), cap);
+  }
+
+  // Phones: the main photo is above; a small photo card confirms the new look without scrolling back
+  const narrow = matchMedia('(max-width: 999px)');
+  let popTimer;
+  function popPhoto(src, text) {
+    if (!narrow.matches) return;
+    const rect = $('[data-media]').getBoundingClientRect();
+    if (rect.bottom > 120 && rect.top < innerHeight) return;
+    const pop = $('[data-pop]');
+    $('[data-pop-img]').src = src;
+    $('[data-pop-txt]').textContent = text;
+    pop.hidden = false;
+    clearTimeout(popTimer);
+    popTimer = setTimeout(() => { pop.hidden = true; }, 2600);
+  }
+
+  function next(name) {
+    const i = ORDER.indexOf(name);
+    const target = $(`[data-step="${ORDER[i + 1]}"]`) || $('#summary');
+    const r = target.getBoundingClientRect();
+    if (r.top > innerHeight * 0.7) target.scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  $('[data-form]').addEventListener('change', (e) => {
+    const input = e.target;
+    if (input.name === 'adds') {
+      input.checked ? state.adds.add(input.value) : state.adds.delete(input.value);
+      render('adds');
+      return;
+    }
+    state[input.name] = input.value;
+    render(input.name);
+    if (input.name !== 'pay') setTimeout(() => next(input.name), 150);
+  });
+
+  // Gallery thumbs
+  $$('[data-thumb]').forEach((b) => b.addEventListener('click', () => {
+    $$('[data-thumb]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    const src = b.dataset.thumb === 'build' ? img(variant()[2], 1200) : b.dataset.thumb + '?width=1200';
+    setStage(src, b.getAttribute('aria-label'));
+  }));
+
+  // Explainers
+  $$('[data-ex]').forEach((b) => b.addEventListener('click', () => document.getElementById(b.dataset.ex).showModal()));
+  $$('dialog.ex').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }));
+
+  // "Choose" in the compare cards
+  $$('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+    const input = $(`input[name="pkg"][value="${b.dataset.pick}"]`);
+    input.checked = true;
+    state.pkg = input.value;
+    render('pkg');
+    $('[data-step="pkg"]').scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth', block: 'start' });
+  }));
+
+  // Sticky total once the title scrolls away, hidden over the summary
+  const bar = $('[data-bar]');
+  addEventListener('scroll', (() => { let raf; return () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+    const headGone = $('.head').getBoundingClientRect().bottom < 0;
+    const sum = $('#summary').getBoundingClientRect();
+    const on = headGone && !(sum.top < innerHeight && sum.bottom > 0);
+    bar.classList.toggle('is-on', on);
+    bar.setAttribute('aria-hidden', String(!on));
+  }); }; })(), { passive: true });
+
+  // Demo actions
+  const toast = (msg) => { const t = $('[data-toast]'); t.textContent = msg; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => { t.hidden = true; }, 2600); };
+  $('[data-add]').addEventListener('click', () => toast(`Demo: ${money(total())} build would go to the cart (${1 + state.adds.size} item${state.adds.size ? 's' : ''}).`));
+  $('[data-save]').addEventListener('click', () => toast('Demo: build saved. On the store this would keep the choices for later.'));
+
+  // Arriving from the landing page's package cards: #pkg-none|#pkg-260|#pkg-370 preselects step 1
+  const fromLanding = { 'pkg-none': 'No Plates', 'pkg-260': '260lb Set', 'pkg-370': '370lb Set' }[location.hash.slice(1)];
+  if (fromLanding) {
+    const input = $(`input[name="pkg"][value="${fromLanding}"]`);
+    input.checked = true;
+    state.pkg = fromLanding;
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
