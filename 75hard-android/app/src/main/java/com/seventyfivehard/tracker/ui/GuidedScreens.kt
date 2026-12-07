@@ -145,7 +145,7 @@ private fun mediaMapEntry(id: String) = com.seventyfivehard.tracker.program.medi
 fun PostureScreen(vm: TrackerViewModel, data: AppData, date: LocalDate, modifier: Modifier = Modifier) {
     val nav = LocalNav.current
     val doneToday = date.toString() in data.training.posture
-    var checked by rememberSaveable(date) { mutableStateOf(if (doneToday) Program.posture.map { it.id } else emptyList()) }
+    var checked by rememberSaveable(date) { mutableStateOf<List<String>>(if (doneToday) Program.posture.map { it.id } else emptyList()) }
     var active by rememberSaveable { mutableStateOf<String?>(null) }
     KeepScreenOn()
     DetailScreen("Posture routine", modifier, subtitle = "${date.format(shortDay)} · about 10 minutes") {
