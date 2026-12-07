@@ -3,6 +3,8 @@ package com.seventyfivehard.tracker
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
+import android.graphics.Color
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -23,6 +25,7 @@ import com.seventyfivehard.tracker.ui.LockScreen
 import com.seventyfivehard.tracker.ui.TrackerApp
 import com.seventyfivehard.tracker.ui.TrackerTheme
 import com.seventyfivehard.tracker.ui.TrackerViewModel
+import com.seventyfivehard.tracker.ui.isAppDark
 
 class MainActivity : FragmentActivity() {
     private val viewModel: TrackerViewModel by viewModels()
@@ -45,8 +48,15 @@ class MainActivity : FragmentActivity() {
             })
 
         setContent {
-            TrackerTheme {
-                val data by viewModel.data.collectAsStateWithLifecycle()
+            val data by viewModel.data.collectAsStateWithLifecycle()
+            val dark = isAppDark(data.settings.theme)
+            LaunchedEffect(dark) {
+                // Status and navigation bar icons follow the app's theme, not just the system's.
+                val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
+                else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            TrackerTheme(dark = dark) {
                 val lockOn = data.settings.appLock
                 LaunchedEffect(lockOn) {
                     // Keep contents out of the recent-apps preview while the lock is on.

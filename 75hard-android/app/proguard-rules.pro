@@ -6,3 +6,8 @@
 -keepclasseswithmembers class com.seventyfivehard.tracker.data.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+
+# The EPUB reader's page script calls these methods by name.
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}

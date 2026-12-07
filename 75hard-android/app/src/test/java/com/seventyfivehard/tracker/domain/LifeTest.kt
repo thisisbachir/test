@@ -23,6 +23,17 @@ class LifeTest {
         assertEquals(2 to 6, Life.habitScore(d, dec7))
     }
 
+    @Test fun readingInTheAppTicksTheReadHabit() {
+        var d = AppData()
+        val read = d.habits.list.first { it.id == "read" }
+        assertEquals(false, Life.habitDone(d, read, dec7))
+        d = d.copy(reading = d.reading.copy(pagesByDay = mapOf("2026-12-07" to 9)))
+        assertEquals(false, Life.habitDone(d, read, dec7))
+        d = d.copy(reading = d.reading.copy(pagesByDay = mapOf("2026-12-07" to 10)))
+        assertEquals(true, Life.habitDone(d, read, dec7))
+        assertEquals(1f, Life.chainValue(d, Life.ChainRow.READING, dec7, dec7))
+    }
+
     @Test fun chainCells() {
         val d = AppData(training = AppData().training.copy(football = setOf("2026-12-08")))
         assertEquals(0f, Life.chainValue(d, Life.ChainRow.GYM, dec7, dec7))

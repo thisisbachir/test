@@ -1,7 +1,13 @@
 package com.seventyfivehard.tracker.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -9,17 +15,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,22 +58,23 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.seventyfivehard.tracker.data.AppData
 import java.time.LocalDate
 
-private enum class Tab(val label: String, val icon: ImageVector) {
-    TODAY("Today", Icons.Filled.Today),
-    TRAIN("Train", Icons.Filled.FitnessCenter),
-    PROGRESS("Progress", Icons.Filled.GridView),
-    MORE("More", Icons.Filled.Menu),
+enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
+    TODAY("Today", Icons.Outlined.WbSunny, Icons.Filled.WbSunny),
+    TRAIN("Train", Icons.Outlined.FitnessCenter, Icons.Filled.FitnessCenter),
+    READ("Read", Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Filled.MenuBook),
+    PROGRESS("Progress", Icons.Outlined.Insights, Icons.Filled.Insights),
+    MORE("More", Icons.Outlined.MoreHoriz, Icons.Filled.MoreHoriz),
 }
 
 /** Detail screens open on top of the tabs. Routes are plain strings so they survive rotation. */
-class Nav(val push: (String) -> Unit, val pop: () -> Unit)
+class Nav(val push: (String) -> Unit, val pop: () -> Unit, val goTab: (Tab) -> Unit = {})
 
 val LocalNav = staticCompositionLocalOf { Nav({}, {}) }
 
@@ -69,6 +84,7 @@ object Routes {
     fun posture(date: LocalDate) = "posture:$date"
     fun pelvic(date: LocalDate) = "pelvic:$date"
     fun review(monday: LocalDate) = "review:$monday"
+    fun reader(bookId: Long) = "reader:$bookId"
     const val CHALLENGE = "challenge"
     const val HABITS = "habits"
     const val MILESTONES = "milestones"
@@ -85,7 +101,13 @@ fun TrackerApp(vm: TrackerViewModel) {
     val message by vm.messages.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var stack by rememberSaveable { mutableStateOf(listOf<String>()) }
-    val nav = remember { Nav(push = { stack = stack + it }, pop = { stack = stack.dropLast(1) }) }
+    val nav = remember {
+        Nav(
+            push = { stack = stack + it },
+            pop = { stack = stack.dropLast(1) },
+            goTab = { t -> stack = emptyList(); tab = t },
+        )
+    }
     val snackbar = remember { SnackbarHostState() }
 
     LifecycleResumeEffect(Unit) {
@@ -98,48 +120,78 @@ fun TrackerApp(vm: TrackerViewModel) {
             vm.consumeMessage()
         }
     }
-    BackHandler(enabled = stack.isNotEmpty()) { nav.pop() }
+    BackHandler(enabled = stack.isNotEmpty() || tab != Tab.TODAY) {
+        if (stack.isNotEmpty()) nav.pop() else tab = Tab.TODAY
+    }
 
     CompositionLocalProvider(LocalNav provides nav) {
-        Scaffold(
-            snackbarHost = { SnackbarHost(snackbar) },
-            bottomBar = {
-                if (stack.isEmpty()) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                        Tab.entries.forEach { t ->
-                            NavigationBarItem(
-                                selected = tab == t,
-                                onClick = { tab = t },
-                                icon = { Icon(t.icon, contentDescription = null) },
-                                label = { Text(t.label) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                ),
-                            )
-                        }
-                    }
-                }
-            },
-        ) { padding ->
-            val modifier = Modifier.padding(padding)
+        AppScaffold(
+            tab = tab,
+            onTab = { tab = it },
+            showTabs = stack.isEmpty(),
+            snackbar = snackbar,
+        ) { modifier ->
             val route = stack.lastOrNull()
-            if (route != null) {
-                RouteScreen(route, vm, data, today, modifier)
-            } else {
-                when (tab) {
-                    Tab.TODAY -> HomeScreen(vm, data, today, modifier)
-                    Tab.TRAIN -> TrainScreen(vm, data, today, modifier)
-                    Tab.PROGRESS -> LifeProgressScreen(data, today, modifier)
-                    Tab.MORE -> MoreScreen(data, today, modifier)
-                }
+            AnimatedContent(
+                targetState = route to tab,
+                transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+                label = "screen",
+            ) { (r, t) ->
+                if (r != null) RouteScreen(r, vm, data, today, modifier) else TabScreen(t, vm, data, today, modifier)
             }
         }
     }
 }
 
+/** The scaffold with the bottom navigation, shared with the screenshot tests. */
 @Composable
-private fun RouteScreen(route: String, vm: TrackerViewModel, data: com.seventyfivehard.tracker.data.AppData, today: LocalDate, modifier: Modifier) {
+fun AppScaffold(
+    tab: Tab,
+    onTab: (Tab) -> Unit,
+    showTabs: Boolean,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    content: @Composable (Modifier) -> Unit,
+) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (showTabs) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+                    Tab.entries.forEach { t ->
+                        NavigationBarItem(
+                            selected = tab == t,
+                            onClick = { onTab(t) },
+                            icon = { Icon(if (tab == t) t.selectedIcon else t.icon, contentDescription = null) },
+                            label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding -> content(Modifier.padding(padding)) }
+}
+
+@Composable
+fun TabScreen(tab: Tab, vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: Modifier) {
+    when (tab) {
+        Tab.TODAY -> HomeScreen(vm, data, today, modifier)
+        Tab.TRAIN -> TrainScreen(vm, data, today, modifier)
+        Tab.READ -> LibraryScreen(vm, data, today, modifier)
+        Tab.PROGRESS -> LifeProgressScreen(data, today, modifier)
+        Tab.MORE -> MoreScreen(data, today, modifier)
+    }
+}
+
+@Composable
+fun RouteScreen(route: String, vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: Modifier) {
     val (name, arg) = route.substringBefore(':') to route.substringAfter(':', "")
     when (name) {
         "session" -> SessionScreen(vm, data, arg.toLong(), modifier)
@@ -147,6 +199,7 @@ private fun RouteScreen(route: String, vm: TrackerViewModel, data: com.seventyfi
         "posture" -> PostureScreen(vm, data, LocalDate.parse(arg), modifier)
         "pelvic" -> PelvicTimerScreen(vm, data, LocalDate.parse(arg), modifier)
         "review" -> ReviewScreen(vm, data, LocalDate.parse(arg), today, modifier)
+        "reader" -> ReaderScreen(vm, data, arg.toLong(), today, modifier)
         Routes.CHALLENGE -> ChallengeScreen(vm, data, today, modifier)
         Routes.HABITS -> HabitsScreen(vm, data, modifier)
         Routes.MILESTONES -> MilestonesScreen(vm, data, today, modifier)
@@ -161,50 +214,72 @@ private fun RouteScreen(route: String, vm: TrackerViewModel, data: com.seventyfi
     }
 }
 
-/** Header with a back arrow for screens opened on top of the tabs. */
+/** Top bar with a back arrow for screens opened on top of the tabs. */
 @Composable
 fun DetailHeader(title: String, subtitle: String? = null, actions: @Composable () -> Unit = {}) {
     val nav = LocalNav.current
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         IconButton(onClick = nav.pop) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-        Column(Modifier.weight(1f)) {
+        Spacer(Modifier.width(4.dp))
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         actions()
     }
 }
 
-/** A scrolling detail screen: header plus padded content. */
+/** A scrolling detail screen: top bar plus padded content. */
 @Composable
 fun DetailScreen(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     actions: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize()) {
         DetailHeader(title, subtitle, actions)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             content = {
                 content()
                 Spacer(Modifier.height(32.dp))
             },
         )
+        bottomBar()
     }
 }
 
-/** Scrolling tab page with a big title. */
+/** Scrolling tab page with a large title and an optional action on the right. */
 @Composable
-fun TabPage(title: String, modifier: Modifier = Modifier, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun TabPage(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    action: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.Top,
     ) {
-        Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
-        if (subtitle != null) Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                if (subtitle != null) {
+                    Text(subtitle, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(title, style = MaterialTheme.typography.headlineLarge)
+            }
+            action()
+        }
         content()
         Spacer(Modifier.height(32.dp))
     }
@@ -218,12 +293,13 @@ fun LockScreen(onUnlock: () -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(Icons.Filled.Lock, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(16.dp))
-            Text("BAXMAX", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+            Box(contentAlignment = Alignment.Center) { IconBubble(Icons.Filled.Lock, MaterialTheme.colorScheme.primary, size = 80.dp) }
+            Spacer(Modifier.height(20.dp))
+            Text("BaxMax", style = MaterialTheme.typography.headlineLarge)
             Text("Locked", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(32.dp))
-            Button(onClick = onUnlock) { Text("Unlock") }
+            Button(onClick = onUnlock, modifier = Modifier.height(52.dp).width(200.dp)) { Text("Unlock") }
         }
     }
 }
+

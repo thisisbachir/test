@@ -19,10 +19,14 @@ object Life {
         d.training.sessions.any { it.date == date.toString() && it.finished } || date.toString() in d.training.posture
 
     fun habitDone(d: AppData, habit: Habit, date: LocalDate): Boolean = when (habit.kind) {
-        HabitKind.MANUAL -> habit.id in (d.habits.done[date.toString()] ?: emptySet())
+        HabitKind.MANUAL -> habit.id in (d.habits.done[date.toString()] ?: emptySet()) ||
+            // Reading in the app ticks the built-in "read" habit once the daily goal is reached.
+            (habit.id == "read" && readingPages(d, date) >= d.reading.dailyGoal)
         HabitKind.AUTO_TRAINING -> trainingDone(d, date)
         HabitKind.AUTO_PELVIC -> Training.pelvicSets(d.training, date) >= Program.PELVIC_SETS_TARGET
     }
+
+    fun readingPages(d: AppData, date: LocalDate): Int = d.reading.pagesByDay[date.toString()] ?: 0
 
     fun habitScore(d: AppData, date: LocalDate): Pair<Int, Int> {
         val habits = activeHabits(d)
@@ -39,7 +43,7 @@ object Life {
     // ------------------------------------------------------------ chain grid
 
     enum class ChainRow(val label: String) {
-        HABITS("Habits"), GYM("Gym"), POSTURE("Posture"), PELVIC("Pelvic floor"), FOOTBALL("Football"), RETENTION("Retention"),
+        HABITS("Habits"), GYM("Gym"), POSTURE("Posture"), PELVIC("Pelvic floor"), READING("Reading"), FOOTBALL("Football"), RETENTION("Retention"),
     }
 
     /** 0..1 fill for a chain cell, or null when there's nothing to show (future days, rest days for gym). */
@@ -56,6 +60,7 @@ object Life {
             }
             ChainRow.POSTURE -> if (key in d.training.posture) 1f else 0f
             ChainRow.PELVIC -> (Training.pelvicSets(d.training, date) / Program.PELVIC_SETS_TARGET.toFloat()).coerceAtMost(1f)
+            ChainRow.READING -> (readingPages(d, date).toFloat() / d.reading.dailyGoal.coerceAtLeast(1)).coerceAtMost(1f)
             ChainRow.FOOTBALL -> if (key in d.training.football) 1f else null
             ChainRow.RETENTION -> when (Retention.status(d.retention, date)) {
                 Retention.DayStatus.HELD -> 1f

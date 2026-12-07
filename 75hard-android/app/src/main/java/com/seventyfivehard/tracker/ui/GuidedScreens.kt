@@ -61,7 +61,7 @@ fun ExerciseScreen(vm: TrackerViewModel, data: AppData, exerciseId: String, modi
         Text("Tap the picture to pause", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (ex.cue.isNotBlank()) {
             Panel {
-                Text("CUE", style = MaterialTheme.typography.labelSmall, color = Palette.Reading)
+                Text("Cue", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.tones.warningText)
                 Text(ex.cue)
             }
         }
@@ -129,7 +129,7 @@ fun ExerciseScreen(vm: TrackerViewModel, data: AppData, exerciseId: String, modi
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (p.pr) Badge("PR", Palette.Reading)
+                    if (p.pr) Badge("PR", MaterialTheme.tones.warningText)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
@@ -204,7 +204,7 @@ private fun PostureRow(
                 FilledTonalButton(onClick = onStart) { Text("Start") }
             }
         }
-        Text(item.cue, style = MaterialTheme.typography.bodySmall, color = Palette.Reading)
+        Text(item.cue, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.tones.warningText)
         if (showPicture) ExerciseAnimation(item.id, Modifier.fillMaxWidth().padding(top = 8.dp))
         if (running && item.holdSec != null) HoldTimer(item, onFinished, onStop)
     }
@@ -332,7 +332,7 @@ fun PelvicTimerScreen(vm: TrackerViewModel, data: AppData, date: LocalDate, modi
     }
 
     val phase = phases[index]
-    val bg by animateColorAsState(if (finished) Palette.Surface else phase.action.color.copy(alpha = 0.35f), tween(400), label = "bg")
+    val bg by animateColorAsState(if (finished) MaterialTheme.colorScheme.background else phase.action.color.copy(alpha = if (MaterialTheme.tones.dark) 0.35f else 0.22f), tween(400), label = "bg")
     val target = when {
         finished -> 1f
         phase.action == PelvicAction.SQUEEZE -> 0.7f
@@ -365,6 +365,7 @@ fun PelvicTimerScreen(vm: TrackerViewModel, data: AppData, date: LocalDate, modi
                     }) { Text("Another set later? Reset the timer") }
                 }
             } else {
+                Bar(index.toFloat() / phases.size, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurface, height = 6.dp)
                 Text(phase.section + if (phase.reps > 0) " · ${phase.rep} of ${phase.reps}" else "",
                     style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
                 Spacer(Modifier.height(24.dp))
@@ -394,7 +395,7 @@ fun PelvicTimerScreen(vm: TrackerViewModel, data: AppData, date: LocalDate, modi
                 }
                 Spacer(Modifier.height(20.dp))
                 Panel {
-                    Text("This week's dose", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("This week's dose", style = MaterialTheme.typography.titleSmall)
                     Text("${dose.slowHolds} × ${dose.holdSec} s holds, ${dose.holdRestSec} s rest")
                     if (dose.longHolds > 0) Text("${dose.longHolds} × ${dose.longHoldSec} s long holds")
                     Text("${dose.quickFlicks} quick flicks")

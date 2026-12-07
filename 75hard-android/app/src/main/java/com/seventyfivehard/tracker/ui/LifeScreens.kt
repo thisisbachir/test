@@ -46,6 +46,16 @@ fun LifeProgressScreen(data: AppData, today: LocalDate, modifier: Modifier = Mod
     val rows = Life.ChainRow.entries.filter { it != Life.ChainRow.RETENTION || data.retention.enabled }
     var row by rememberSaveable { mutableStateOf(Life.ChainRow.HABITS) }
     TabPage("Progress", modifier, subtitle = programLine(data, today)) {
+        val week = remember(data, today) { Life.weekSummary(data, Life.weekStart(today), today) }
+        val monday = Life.weekStart(today)
+        val pagesWeek = (0..6).sumOf { Life.readingPages(data, monday.plusDays(it.toLong())) }
+        SectionLabel("This week", action = "Review", onAction = { nav.push(Routes.review(monday)) })
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile("${week.habitPercent}%", "habits done", Modifier.weight(1f), accent = MaterialTheme.tones.successText)
+            StatTile("${week.gymSessions}/4", "workouts", Modifier.weight(1f), accent = MaterialTheme.colorScheme.primary)
+            StatTile("$pagesWeek", "pages read", Modifier.weight(1f), accent = MaterialTheme.tones.warningText)
+        }
+
         SectionLabel("12-week chain")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             rows.forEach { r ->
@@ -128,8 +138,9 @@ private fun ChainGrid(data: AppData, row: Life.ChainRow, today: LocalDate) {
     val color = when (row) {
         Life.ChainRow.HABITS -> Palette.Done
         Life.ChainRow.GYM -> Palette.Fire
-        Life.ChainRow.POSTURE -> Palette.Reading
+        Life.ChainRow.POSTURE -> Color(0xFF14A3B8)
         Life.ChainRow.PELVIC -> Palette.Water
+        Life.ChainRow.READING -> Palette.Reading
         Life.ChainRow.FOOTBALL -> Palette.Outdoor
         Life.ChainRow.RETENTION -> Palette.Photo
     }
@@ -148,7 +159,7 @@ private fun ChainGrid(data: AppData, row: Life.ChainRow, today: LocalDate) {
                     "W${w + 1}",
                     Modifier.width(36.dp),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (Training.isDeload(w + 1)) Palette.Reading else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (Training.isDeload(w + 1)) MaterialTheme.tones.warningText else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 (0..6).forEach { dIdx ->
                     val date = monday.plusDays(dIdx.toLong())
@@ -196,24 +207,38 @@ private fun UrgeChart(data: AppData, today: LocalDate) {
 @Composable
 fun MoreScreen(data: AppData, today: LocalDate, modifier: Modifier = Modifier) {
     val nav = LocalNav.current
-    TabPage("More", modifier) {
-        Spacer(Modifier.height(12.dp))
-        val challengeLine = data.challenge.current?.let { "Attempt #${it.number} running" } ?: "Not running · start or look back"
-        Panel(onClick = { nav.push(Routes.CHALLENGE) }) { ChevronRow("75 Hard", challengeLine, Icons.Filled.LocalFireDepartment) }
-        Panel(onClick = { nav.push(Routes.HABITS) }) { ChevronRow("Daily habits", "${Life.activeHabits(data).size} active", Icons.Filled.Checklist) }
-        Panel(onClick = { nav.push(Routes.PROGRAM) }) { ChevronRow("Training program", programLine(data, today), Icons.Filled.FitnessCenter) }
-        Panel(onClick = { nav.push(Routes.MILESTONES) }) {
-            ChevronRow("Business milestones", "${data.milestones.count { it.doneDate == null }} open · ${data.milestones.count { it.doneDate != null }} done", Icons.Filled.Flag)
+    TabPage("More", modifier, subtitle = "Everything else") {
+        SectionLabel("Track")
+        Panel(padding = 8.dp) {
+            val challengeLine = data.challenge.current?.let { "Attempt #${it.number} running" } ?: "Not running · start or look back"
+            ListRow("75 Hard", subtitle = challengeLine, icon = Icons.Filled.LocalFireDepartment, tint = Palette.Fire,
+                onClick = { nav.push(Routes.CHALLENGE) })
+            RowDivider()
+            ListRow("Daily habits", subtitle = "${Life.activeHabits(data).size} active · add, rename, reorder", icon = Icons.Filled.Checklist,
+                tint = MaterialTheme.tones.success, onClick = { nav.push(Routes.HABITS) })
+            RowDivider()
+            ListRow("Weigh-ins", subtitle = Life.weightSeries(data).lastOrNull()?.let { "Last ${Training.formatKg(it.second)} kg" } ?: "None yet",
+                icon = Icons.Filled.MonitorWeight, tint = MaterialTheme.tones.info, onClick = { nav.push(Routes.WEIGHT) })
+            RowDivider()
+            ListRow(retentionName(data), subtitle = if (data.retention.enabled) "Streak, check-ins and settings" else "Turned off",
+                icon = Icons.Filled.Shield, tint = MaterialTheme.tones.calm, onClick = { nav.push(Routes.RETENTION) })
         }
-        Panel(onClick = { nav.push(Routes.WEIGHT) }) {
-            ChevronRow("Weigh-ins", Life.weightSeries(data).lastOrNull()?.let { "Last ${Training.formatKg(it.second)} kg" } ?: "None yet",
-                Icons.AutoMirrored.Filled.ShowChart)
+        SectionLabel("Plan")
+        Panel(padding = 8.dp) {
+            ListRow("Training program", subtitle = programLine(data, today), icon = Icons.Filled.FitnessCenter,
+                tint = MaterialTheme.colorScheme.primary, onClick = { nav.push(Routes.PROGRAM) })
+            RowDivider()
+            ListRow("Business milestones", subtitle = "${data.milestones.count { it.doneDate == null }} open · ${data.milestones.count { it.doneDate != null }} done",
+                icon = Icons.Filled.Flag, tint = MaterialTheme.tones.warning, onClick = { nav.push(Routes.MILESTONES) })
+            RowDivider()
+            ListRow("Weekly review", subtitle = "This week's checklist and notes", icon = Icons.Filled.EventNote,
+                tint = MaterialTheme.tones.calm, onClick = { nav.push(Routes.review(Life.weekStart(today))) })
         }
-        Panel(onClick = { nav.push(Routes.RETENTION) }) {
-            ChevronRow(retentionName(data), if (data.retention.enabled) "Streak, check-ins and settings" else "Turned off", Icons.Filled.Shield)
+        SectionLabel("App")
+        Panel(padding = 8.dp) {
+            ListRow("Settings", subtitle = "Appearance, reminders, lock, backup", icon = Icons.Filled.Settings,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant, onClick = { nav.push(Routes.SETTINGS) })
         }
-        Panel(onClick = { nav.push(Routes.review(Life.weekStart(today))) }) { ChevronRow("This week's review", null, Icons.Filled.EventNote) }
-        Panel(onClick = { nav.push(Routes.SETTINGS) }) { ChevronRow("Settings", "Reminders, lock, backup", Icons.Filled.Settings) }
     }
 }
 
@@ -403,7 +428,7 @@ fun RetentionScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modif
                             )
                             if (p.note.isNotBlank()) Text(p.note, style = MaterialTheme.typography.bodySmall)
                         }
-                        if (p.resetOn == null) Badge("Current", Palette.Done)
+                        if (p.resetOn == null) Badge("Current", MaterialTheme.tones.successText)
                     }
                 }
             }

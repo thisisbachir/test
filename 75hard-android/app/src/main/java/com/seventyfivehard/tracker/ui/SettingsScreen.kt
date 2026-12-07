@@ -41,8 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.seventyfivehard.tracker.data.AppData
 import com.seventyfivehard.tracker.data.WaterUnit
+import com.seventyfivehard.tracker.data.ThemeMode
 import java.time.LocalDate
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -61,6 +63,24 @@ fun SettingsScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Mod
     }
 
     DetailScreen("Settings", modifier) {
+        SectionLabel("Appearance")
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            val modes = listOf(ThemeMode.SYSTEM to "Auto", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark")
+            modes.forEachIndexed { i, (mode, label) ->
+                SegmentedButton(
+                    selected = settings.theme == mode,
+                    onClick = { vm.updateSettings { it.copy(theme = mode) } },
+                    shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                ) { Text(label) }
+            }
+        }
+        Text(
+            "Auto follows your phone's dark mode setting.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+
         SectionLabel("Daily reminder")
         SettingRow(
             title = "Remind me if things are left",
@@ -112,7 +132,7 @@ fun SettingsScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Mod
 
         SectionLabel("Backup")
         Text(
-            "Saves your data and photos to a .zip file you control, e.g. to move to a new phone.",
+            "Saves your data, photos and books to a .zip file you control, e.g. to move to a new phone.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

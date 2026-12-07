@@ -1,56 +1,28 @@
 package com.seventyfivehard.tracker.ui
 
 import android.os.SystemClock
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.seventyfivehard.tracker.data.AppData
@@ -89,72 +61,83 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
     val program = Program.sessions.getValue(day)
     val date = LocalDate.parse(session.date)
     var confirmDiscard by remember { mutableStateOf(false) }
+    val doneSets = session.exercises.sumOf { l -> l.sets.count { it.done } }
+    val allSets = session.exercises.sumOf { it.sets.size }
     KeepScreenOn()
 
     Column(modifier.fillMaxSize()) {
         DetailHeader(
             title = day.title,
-            subtitle = "${date.format(shortDay)} · Week ${session.week} of ${Program.WEEKS}${if (session.deload) " · Deload" else ""}",
+            subtitle = "${date.format(shortDay)} · week ${session.week} of ${Program.WEEKS}${if (session.deload) " · deload" else ""}",
             actions = {
                 if (session.exercises.none { l -> l.sets.any { it.done } }) {
                     IconButton(onClick = { confirmDiscard = true }) { Icon(Icons.Filled.DeleteOutline, "Discard session") }
                 }
             },
         )
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-            if (session.deload) {
-                Panel {
-                    Text("Deload: about 60% weight, half the sets. Placeholders are already scaled.",
-                        style = MaterialTheme.typography.bodySmall, color = Palette.Reading)
-                }
-            }
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Bar(if (allSets == 0) 0f else doneSets.toFloat() / allSets, color = MaterialTheme.tones.success, height = 6.dp)
+            Text("$doneSets of $allSets sets", style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            if (session.deload) InfoBanner(Icons.Filled.Info, "Deload week: about 60% of the weight and half the sets. The grey numbers are already scaled.", MaterialTheme.tones.warningText)
             if (date.minusDays(1).toString() in data.training.football && day.name.startsWith("LOWER")) {
-                Panel {
-                    Text("Football yesterday: cut one set from each leg exercise (− set below).",
-                        style = MaterialTheme.typography.bodySmall, color = Palette.Outdoor)
-                }
+                InfoBanner(Icons.Filled.SportsSoccer, "Football yesterday: remove one set from each leg exercise.", MaterialTheme.tones.infoText)
             }
 
-            BlockRow(
-                title = "1 · Posture warm-up",
-                subtitle = "10 min, then 2 ramp-up sets of the first lift",
-                done = session.date in data.training.posture,
-            ) { nav.push(Routes.posture(date)) }
+            StepHeader(1, "Warm up")
+            Panel(padding = 8.dp) {
+                ListRow(
+                    "Posture warm-up",
+                    subtitle = "10 min, then 2 light ramp-up sets of the first lift",
+                    icon = Icons.Filled.SelfImprovement,
+                    tint = MaterialTheme.tones.calm,
+                    onClick = { nav.push(Routes.posture(date)) },
+                    trailing = { if (session.date in data.training.posture) CheckDot(true) else Chevron() },
+                )
+            }
 
-            SectionLabel("2 · Main lifts")
+            StepHeader(2, "Main lifts")
             program.exercises.forEachIndexed { index, ex ->
                 val log = session.exercises.firstOrNull { it.exerciseId == ex.id } ?: return@forEachIndexed
                 val next = program.exercises.getOrNull(index + 1)
                 ExerciseBlock(vm, data, session, ex, log, nextName = if (ex.supersetWithNext) next?.name else null)
             }
 
-            SectionLabel("3 · Abs finisher")
+            StepHeader(3, "Abs finisher")
             AbsBlock(vm, session, program.abs)
 
-            SectionLabel("4 · Cool-down")
-            BlockRow(
-                title = "Pelvic floor set",
-                subtitle = "${Training.pelvicSets(data.training, date)} set(s) logged today",
-                done = Training.pelvicSets(data.training, date) > 0,
-            ) { nav.push(Routes.pelvic(date)) }
+            StepHeader(4, "Cool down")
+            Panel(padding = 8.dp) {
+                val sets = Training.pelvicSets(data.training, date)
+                ListRow(
+                    "Pelvic floor set",
+                    subtitle = "$sets of ${Program.PELVIC_SETS_TARGET} sets today",
+                    icon = Icons.Filled.Timer,
+                    tint = MaterialTheme.tones.info,
+                    onClick = { nav.push(Routes.pelvic(date)) },
+                    trailing = { if (sets > 0) CheckDot(true) else Chevron() },
+                )
+            }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             if (session.finished) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.CheckCircle, null, tint = Palette.Done)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Session finished", Modifier.weight(1f))
-                    TextButton(onClick = { vm.updateSession(session.id) { it.copy(finished = false) } }) { Text("Reopen") }
+                Panel(color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CheckDot(true)
+                        Spacer(Modifier.width(12.dp))
+                        Text("Workout finished", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        TextButton(onClick = { vm.updateSession(session.id) { it.copy(finished = false) } }) { Text("Reopen") }
+                    }
                 }
             } else {
-                Button(
-                    onClick = {
-                        vm.updateSession(session.id) { it.copy(finished = true) }
-                        vm.skipRest()
-                        nav.pop()
-                    },
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                ) { Text("Finish session") }
+                BigButton("Finish workout", {
+                    vm.updateSession(session.id) { it.copy(finished = true) }
+                    vm.skipRest()
+                    nav.pop()
+                }, icon = Icons.Filled.Flag)
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -164,7 +147,7 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard this session?") },
+            title = { Text("Discard this workout?") },
             text = { Text("Nothing has been logged in it yet.") },
             confirmButton = { TextButton(onClick = { confirmDiscard = false; vm.deleteSession(session.id); nav.pop() }) { Text("Discard") } },
             dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep") } },
@@ -173,15 +156,30 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
 }
 
 @Composable
-private fun BlockRow(title: String, subtitle: String, done: Boolean, onClick: () -> Unit) {
-    Panel(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (done) Icon(Icons.Filled.CheckCircle, "Done", tint = Palette.Done)
+private fun StepHeader(n: Int, title: String) {
+    Row(Modifier.padding(top = 20.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(26.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface), contentAlignment = Alignment.Center) {
+            Text("$n", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.surface)
         }
+        Spacer(Modifier.width(10.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+fun InfoBanner(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, color: Color) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(color.copy(alpha = 0.10f))
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
     }
 }
 
@@ -190,81 +188,120 @@ private fun ExerciseBlock(vm: TrackerViewModel, data: AppData, session: WorkoutS
     val nav = LocalNav.current
     val placeholders = remember(data.training.sessions.size, session.id, log.sets.size) { Training.placeholders(data.training, ex, session) }
     val hint = remember(data.training.sessions.size, session.id) { if (session.deload) null else Training.hint(data.training, ex, session) }
-    val unit = if (ex.unit == RepUnit.SECONDS) "sec" else "reps"
-    Panel {
+    val allDone = log.sets.isNotEmpty() && log.sets.all { it.done }
+    Panel(padding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).clickable { nav.push(Routes.exercise(ex.id)) }) {
+            Column(Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable { nav.push(Routes.exercise(ex.id)) }) {
                 Text(ex.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    ex.targetLabel + (if (nextName != null) " · superset with $nextName" else if (ex.restSec > 0) " · rest ${ex.restSec} s" else ""),
+                    ex.targetLabel + when {
+                        nextName != null -> " · superset with $nextName"
+                        ex.restSec >= 60 -> " · rest ${ex.restSec / 60}:${"%02d".format(ex.restSec % 60)}"
+                        ex.restSec > 0 -> " · rest ${ex.restSec} s"
+                        else -> ""
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = { nav.push(Routes.exercise(ex.id)) }) { Icon(Icons.Filled.Info, "How to do it") }
+            if (allDone) CheckDot(true, Modifier.padding(end = 4.dp))
+            IconButton(onClick = { nav.push(Routes.exercise(ex.id)) }) { Icon(Icons.Filled.Info, "How to do it", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        if (ex.cue.isNotBlank()) Text(ex.cue, style = MaterialTheme.typography.bodySmall, color = Palette.Reading)
+        if (ex.cue.isNotBlank()) {
+            Text("Cue: ${ex.cue}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.tones.warningText,
+                modifier = Modifier.padding(top = 2.dp))
+        }
         when (hint) {
-            is Hint.AddWeight -> AssistChip(
-                onClick = { log.sets.forEachIndexed { i, s -> if (!s.done) vm.updateSet(session.id, ex.id, i) { it.copy(kg = hint.newKg) } } },
-                label = { Text("Add weight: +${Training.formatKg(hint.increment)} kg → ${Training.formatKg(hint.newKg)} kg") },
-            )
-            is Hint.DropWeight -> AssistChip(
-                onClick = { log.sets.forEachIndexed { i, s -> if (!s.done) vm.updateSet(session.id, ex.id, i) { it.copy(kg = hint.newKg) } } },
-                label = { Text("Stalled 3 sessions: drop 10% → ${Training.formatKg(hint.newKg)} kg") },
-            )
-            Hint.MakeHarder -> AssistChip(onClick = {}, label = { Text("Top of the range: make it harder") })
+            is Hint.AddWeight -> HintChip("Go up: +${Training.formatKg(hint.increment)} kg → ${Training.formatKg(hint.newKg)} kg", Icons.Filled.TrendingUp, MaterialTheme.tones.successText) {
+                log.sets.forEachIndexed { i, s -> if (!s.done) vm.updateSet(session.id, ex.id, i) { it.copy(kg = hint.newKg) } }
+            }
+            is Hint.DropWeight -> HintChip("Stalled 3 times: drop to ${Training.formatKg(hint.newKg)} kg", Icons.Filled.TrendingDown, MaterialTheme.tones.warningText) {
+                log.sets.forEachIndexed { i, s -> if (!s.done) vm.updateSet(session.id, ex.id, i) { it.copy(kg = hint.newKg) } }
+            }
+            Hint.MakeHarder -> HintChip("Top of the range: make it harder", Icons.Filled.TrendingUp, MaterialTheme.tones.successText) {}
             null -> Unit
         }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Set", Modifier.width(32.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (ex.weighted) Text("KG", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(unit.uppercase(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(60.dp))
+        Spacer(Modifier.height(10.dp))
+        // Column headings
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val style = MaterialTheme.typography.labelMedium
+            val c = MaterialTheme.colorScheme.onSurfaceVariant
+            Text("Set", Modifier.width(34.dp), style = style, color = c)
+            Text("Previous", Modifier.weight(1.2f), style = style, color = c)
+            if (ex.weighted) Text("kg", Modifier.weight(1f), style = style, color = c, textAlign = TextAlign.Center)
+            Text(if (ex.unit == RepUnit.SECONDS) "Sec" else "Reps", Modifier.weight(1f), style = style, color = c, textAlign = TextAlign.Center)
+            Spacer(Modifier.width(52.dp))
         }
         log.sets.forEachIndexed { i, set ->
             SetRow(vm, session, ex, i, set, placeholders.getOrNull(i), nextName)
         }
-        Row {
-            TextButton(onClick = { vm.changeSetCount(session.id, ex.id, +1) }) { Text("+ set") }
-            if (log.sets.size > 1) TextButton(onClick = { vm.changeSetCount(session.id, ex.id, -1) }) { Text("− set") }
+        Row(Modifier.padding(top = 4.dp)) {
+            TextButton(onClick = { vm.changeSetCount(session.id, ex.id, +1) }) {
+                Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Add set")
+            }
+            if (log.sets.size > 1) {
+                TextButton(onClick = { vm.changeSetCount(session.id, ex.id, -1) }) {
+                    Icon(Icons.Filled.Remove, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Remove set")
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun HintChip(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, onClick: () -> Unit) {
+    AssistChip(
+        onClick = onClick,
+        label = { Text(text) },
+        leadingIcon = { Icon(icon, null, tint = color, modifier = Modifier.size(18.dp)) },
+        modifier = Modifier.padding(top = 6.dp),
+    )
 }
 
 @Composable
 private fun SetRow(vm: TrackerViewModel, session: WorkoutSession, ex: Exercise, index: Int, set: SetLog, placeholder: SetLog?, nextName: String?) {
     var kgText by remember(session.id, ex.id, index, set.done, set.kg) { mutableStateOf(set.kg?.let { Training.formatKg(it) } ?: "") }
     var repsText by remember(session.id, ex.id, index, set.done) { mutableStateOf(set.reps?.toString() ?: "") }
-    val dim = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("${index + 1}", Modifier.width(32.dp), color = if (set.done) Palette.Done else MaterialTheme.colorScheme.onSurface)
-        if (ex.weighted) {
-            OutlinedTextField(
-                value = kgText,
-                onValueChange = { v ->
-                    kgText = v.replace(',', '.').filter { it.isDigit() || it == '.' || it == '-' }.take(6)
-                    vm.updateSet(session.id, ex.id, index) { it.copy(kg = kgText.toDoubleOrNull()) }
-                },
-                placeholder = { Text(placeholder?.kg?.let { Training.formatKg(it) } ?: "kg", color = dim) },
-                singleLine = true,
-                // Assisted pull-ups are logged as negative kg, so that keypad needs a minus sign.
-                keyboardOptions = KeyboardOptions(keyboardType = if (ex.id == "pull_up") KeyboardType.Phone else KeyboardType.Decimal),
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(8.dp))
-        }
-        OutlinedTextField(
-            value = repsText,
-            onValueChange = { v ->
-                repsText = v.filter { it.isDigit() }.take(3)
-                vm.updateSet(session.id, ex.id, index) { it.copy(reps = repsText.toIntOrNull()) }
-            },
-            placeholder = { Text(placeholder?.reps?.toString() ?: "${ex.repsMin}", color = dim) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.weight(1f),
+    val doneBg = MaterialTheme.tones.success.copy(alpha = if (MaterialTheme.tones.dark) 0.16f else 0.10f)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(if (set.done) doneBg else Color.Transparent)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("${index + 1}", Modifier.width(34.dp), style = MaterialTheme.typography.titleSmall)
+        Text(
+            placeholder?.let { setText(it, ex) } ?: "—",
+            Modifier.weight(1.2f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
         )
+        if (ex.weighted) {
+            NumberBox(
+                value = kgText,
+                placeholder = placeholder?.kg?.let { Training.formatKg(it) } ?: "kg",
+                // Assisted pull-ups are logged as negative kg, so that keypad needs a minus sign.
+                keyboard = if (ex.id == "pull_up") KeyboardType.Phone else KeyboardType.Decimal,
+                modifier = Modifier.weight(1f),
+            ) { v ->
+                kgText = v.replace(',', '.').filter { it.isDigit() || it == '.' || it == '-' }.take(6)
+                vm.updateSet(session.id, ex.id, index) { it.copy(kg = kgText.toDoubleOrNull()) }
+            }
+            Spacer(Modifier.width(6.dp))
+        }
+        NumberBox(
+            value = repsText,
+            placeholder = placeholder?.reps?.toString() ?: "${ex.repsMin}",
+            keyboard = KeyboardType.Number,
+            modifier = Modifier.weight(1f),
+        ) { v ->
+            repsText = v.filter { it.isDigit() }.take(3)
+            vm.updateSet(session.id, ex.id, index) { it.copy(reps = repsText.toIntOrNull()) }
+        }
         Spacer(Modifier.width(8.dp))
         FilledIconButton(
             onClick = {
@@ -278,13 +315,44 @@ private fun SetRow(vm: TrackerViewModel, session: WorkoutSession, ex: Exercise, 
                     if (nextName == null) vm.startRest(ex.restSec, ex.name)
                 }
             },
-            modifier = Modifier.size(52.dp),
+            modifier = Modifier.size(44.dp),
+            shape = MaterialTheme.shapes.small,
             colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = if (set.done) Palette.Done else MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = if (set.done) Color.Black else MaterialTheme.colorScheme.onSurface,
+                containerColor = if (set.done) MaterialTheme.tones.success else MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = if (set.done) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
             ),
         ) { Icon(Icons.Filled.Check, if (set.done) "Set done" else "Mark set done") }
     }
+}
+
+/** Compact numeric field: large text, grey placeholder with last time's number. */
+@Composable
+private fun NumberBox(value: String, placeholder: String, keyboard: KeyboardType, modifier: Modifier, onChange: (String) -> Unit) {
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        modifier = modifier,
+        decorationBox = { inner ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (value.isEmpty()) {
+                    Text(placeholder, style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), textAlign = TextAlign.Center)
+                }
+                inner()
+            }
+        },
+    )
 }
 
 @Composable
@@ -294,39 +362,53 @@ private fun AbsBlock(vm: TrackerViewModel, session: WorkoutSession, circuit: Abs
     var step by rememberSaveable(session.id) { mutableIntStateOf((session.absRounds * 2).coerceAtMost(total)) }
     fun target(e: Exercise) = "${if (e.repsMin == e.repsMax) "${e.repsMin}" else "${e.repsMin}-${e.repsMax}"}" +
         (if (e.unit == RepUnit.SECONDS) " s" else "") + (if (e.perSide) " per side" else "")
-    Panel {
-        listOf("A" to circuit.a, "B" to circuit.b).forEach { (letter, e) ->
-            Row(Modifier.fillMaxWidth().clickable { nav.push(Routes.exercise(e.id)) }.padding(vertical = 4.dp)) {
-                Text(letter, Modifier.width(24.dp), color = MaterialTheme.colorScheme.primary)
-                Text(e.name, Modifier.weight(1f))
-                Text(target(e), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Panel(padding = 14.dp) {
+        Text("${circuit.rounds} rounds of A then B, ${circuit.restSec} s rest between rounds",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(6.dp))
+        listOf("A" to circuit.a, "B" to circuit.b).forEachIndexed { i, (letter, e) ->
+            val current = step < total && (step % 2 == i)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .background(if (current) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                    .clickable { nav.push(Routes.exercise(e.id)) }
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(letter, Modifier.width(24.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text(e.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = if (current) FontWeight.SemiBold else null)
+                Text(target(e), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Spacer(Modifier.height(8.dp))
-        if (step >= total) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.CheckCircle, null, tint = Palette.Done)
-                Spacer(Modifier.width(8.dp))
-                Text("${circuit.rounds} rounds done", Modifier.weight(1f))
-                TextButton(onClick = { step = 0; vm.updateSession(session.id) { it.copy(absRounds = 0) } }) { Text("Redo") }
+        Spacer(Modifier.height(10.dp))
+        // Round dots
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            repeat(circuit.rounds) { r ->
+                Box(
+                    Modifier.padding(end = 6.dp).size(10.dp).clip(CircleShape)
+                        .background(if (step >= (r + 1) * 2) MaterialTheme.tones.success else MaterialTheme.colorScheme.surfaceContainerHighest),
+                )
             }
-        } else {
-            val current = if (step % 2 == 0) circuit.a else circuit.b
-            val round = step / 2 + 1
-            Text("Round $round of ${circuit.rounds} · ${if (step % 2 == 0) "A" else "B"}", style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("${current.name}: ${target(current)}", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = {
-                    step += 1
-                    if (step % 2 == 0) {
-                        vm.updateSession(session.id) { it.copy(absRounds = step / 2) }
-                        if (step < total) vm.startRest(circuit.restSec, "Abs round ${step / 2 + 1}")
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text(if (step % 2 == 0) "A done" else "B done") }
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (step >= total) "All rounds done" else "Round ${step / 2 + 1} of ${circuit.rounds}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (step >= total) TextButton(onClick = { step = 0; vm.updateSession(session.id) { it.copy(absRounds = 0) } }) { Text("Redo") }
+        }
+        if (step < total) {
+            Spacer(Modifier.height(10.dp))
+            BigButton(if (step % 2 == 0) "Done with A" else "Done with B", {
+                step += 1
+                if (step % 2 == 0) {
+                    vm.updateSession(session.id) { it.copy(absRounds = step / 2) }
+                    if (step < total) vm.startRest(circuit.restSec, "Abs round ${step / 2 + 1}")
+                }
+            })
         }
     }
 }
@@ -345,23 +427,21 @@ fun RestBar(vm: TrackerViewModel) {
     }
     val leftMs = (r.endsAt - now).coerceAtLeast(0)
     val left = ((leftMs + 999) / 1000).toInt()
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-            LinearProgressIndicator(
-                progress = { leftMs / (r.totalSec * 1000f) },
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            )
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Surface(color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ProgressRing(leftMs / (r.totalSec * 1000f), size = 52.dp, stroke = 5.dp, color = MaterialTheme.colorScheme.primary) {
+                    Icon(Icons.Filled.Timer, null, Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text("%d:%02d".format(left / 60, left % 60), style = MaterialTheme.typography.headlineMedium)
-                    Text("Rest · ${r.label}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Rest · ${r.label}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 }
-                OutlinedButton(onClick = { vm.extendRest(15) }) { Text("+15 s") }
+                OutlinedButton(onClick = { vm.extendRest(15) }) { Text("+15 s", color = MaterialTheme.colorScheme.inverseOnSurface) }
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = vm::skipRest) { Text("Skip") }
             }
         }
     }
 }
-

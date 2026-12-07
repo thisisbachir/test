@@ -23,6 +23,7 @@ data class AppData(
     val milestones: List<Milestone> = emptyList(),
     /** Sunday reviews keyed by the ISO date of that week's Monday. */
     val reviews: Map<String, WeeklyReview> = emptyMap(),
+    val reading: ReadingData = ReadingData(),
     val settings: Settings = Settings(),
 )
 
@@ -211,4 +212,55 @@ data class Settings(
     val appLock: Boolean = false,
     /** Backups leave retention data out unless this is on. */
     val backupIncludesRetention: Boolean = false,
+    val theme: ThemeMode = ThemeMode.SYSTEM,
+)
+
+@Serializable
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+// ---------------------------------------------------------------- Reading
+
+@Serializable
+enum class BookFormat { PDF, EPUB }
+
+@Serializable
+enum class PaperTheme { LIGHT, SEPIA, DARK }
+
+@Serializable
+data class Book(
+    val id: Long,
+    val title: String,
+    val author: String = "",
+    val format: BookFormat,
+    /** File name inside the app's private books directory. */
+    val file: String,
+    /** PDF: page count. EPUB: estimated pages (about 1,500 characters each). */
+    val pages: Int = 0,
+    /** PDF: current page index. EPUB: current chapter (spine) index. */
+    val position: Int = 0,
+    /** EPUB only: scroll fraction inside the current chapter. */
+    val offset: Float = 0f,
+    /** EPUB only: text length of each chapter, for page estimates. */
+    val chapterChars: List<Int> = emptyList(),
+    /** EPUB only: chapter files in reading order, relative to the book's folder. */
+    val chapters: List<String> = emptyList(),
+    /** EPUB only: table of contents. */
+    val toc: List<TocEntry> = emptyList(),
+    val addedOn: String,
+    val lastOpened: String? = null,
+    val finished: Boolean = false,
+)
+
+@Serializable
+data class TocEntry(val title: String, val chapter: Int)
+
+@Serializable
+data class ReadingData(
+    val books: List<Book> = emptyList(),
+    /** Pages read in the app, keyed by ISO date. */
+    val pagesByDay: Map<String, Int> = emptyMap(),
+    val dailyGoal: Int = 10,
+    val paper: PaperTheme = PaperTheme.LIGHT,
+    /** EPUB text size, 1.0 = default. */
+    val fontScale: Float = 1f,
 )

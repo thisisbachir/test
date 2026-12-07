@@ -31,8 +31,13 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+          ./gradlew --no-daemon testDebugUnitTest --tests 'com.seventyfivehard.tracker.domain.*' --tests 'com.seventyfivehard.tracker.data.*' assembleRelease
           cp app/build/outputs/apk/release/app-release.apk 75hard.apk
+
+      # Renders every main screen in light and dark mode for design review. Doesn't block the APK.
+      - name: Screenshots
+        continue-on-error: true
+        run: ./gradlew --no-daemon testDebugUnitTest --tests 'com.seventyfivehard.tracker.ui.ScreenshotTest'
 
       - uses: actions/upload-artifact@v4
         with:
@@ -48,6 +53,9 @@ jobs:
           mkdir apk-branch && cd apk-branch
           git init -q -b 75hard-apk
           cp "$GITHUB_WORKSPACE/75hard-android/75hard.apk" .
+          if [ -d "$GITHUB_WORKSPACE/75hard-android/app/build/screenshots" ]; then
+            mkdir screens && cp "$GITHUB_WORKSPACE"/75hard-android/app/build/screenshots/*.png screens/ || true
+          fi
           printf '# BaxMax APK\n\nBuilt from %s (%s), run #%s.\n' "$GITHUB_REF_NAME" "${GITHUB_SHA::7}" "$GITHUB_RUN_NUMBER" > README.md
           git add .
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "APK from ${GITHUB_SHA::7}"

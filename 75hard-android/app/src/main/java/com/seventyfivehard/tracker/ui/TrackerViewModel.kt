@@ -3,6 +3,9 @@ package com.seventyfivehard.tracker.ui
 import android.app.Application
 import android.os.SystemClock
 import com.seventyfivehard.tracker.data.Habit
+import com.seventyfivehard.tracker.data.Book
+import com.seventyfivehard.tracker.data.Books
+import com.seventyfivehard.tracker.data.ReadingData
 import com.seventyfivehard.tracker.data.Milestone
 import com.seventyfivehard.tracker.data.RetentionData
 import com.seventyfivehard.tracker.data.RetentionDay
@@ -54,6 +57,10 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     /** Call on resume so the day rolls over if the app stayed open past midnight. */
     fun refreshToday() {
         _today.value = LocalDate.now()
+    }
+
+    fun showMessage(text: String) {
+        _messages.value = text
     }
 
     fun consumeMessage() {
@@ -239,6 +246,49 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     fun updateHabits(transform: (List<Habit>) -> List<Habit>) = repo.update { d ->
         d.copy(habits = d.habits.copy(list = transform(d.habits.list)))
     }
+
+    // ---- Reading ----
+
+    fun importBook(source: Uri, onDone: (Long) -> Unit = {}) = viewModelScope.launch {
+        try {
+            val book = withContext(Dispatchers.IO) { Books.import(getApplication(), source, _today.value) }
+            repo.update { d -> d.copy(reading = d.reading.copy(books = d.reading.books + book)) }
+            _messages.value = "Added “${book.title}”"
+            onDone(book.id)
+        } catch (e: Exception) {
+            _messages.value = e.message ?: "Couldn't open that file"
+        }
+    }
+
+    fun updateBook(id: Long, transform: (Book) -> Book) = repo.update { d ->
+        d.copy(reading = d.reading.copy(books = d.reading.books.map { if (it.id == id) transform(it) else it }))
+    }
+
+    fun removeBook(id: Long) {
+        val book = data.value.reading.books.firstOrNull { it.id == id } ?: return
+        repo.update { d -> d.copy(reading = d.reading.copy(books = d.reading.books.filterNot { it.id == id })) }
+        viewModelScope.launch(Dispatchers.IO) { Books.delete(getApplication(), book) }
+    }
+
+    /** Pages read in the app also count toward the 75 Hard reading task when a challenge is running. */
+    fun addReadingPages(date: LocalDate, pages: Int, bookTitle: String) {
+        if (pages <= 0) return
+        repo.update { d ->
+            val key = date.toString()
+            val reading = d.reading.copy(pagesByDay = d.reading.pagesByDay + (key to (d.reading.pagesByDay[key] ?: 0) + pages))
+            val attempt = d.challenge.current
+            val challenge = if (attempt != null && attempt.status(date) is AttemptStatus.Active) {
+                val log = attempt.log(date)
+                d.challenge.copy(current = attempt.withLog(date, log.copy(
+                    pagesRead = log.pagesRead + pages,
+                    bookTitle = log.bookTitle.ifBlank { bookTitle },
+                )))
+            } else d.challenge
+            d.copy(reading = reading, challenge = challenge)
+        }
+    }
+
+    fun updateReading(transform: (ReadingData) -> ReadingData) = repo.update { it.copy(reading = transform(it.reading)) }
 
     // ---- Photos ----
 
