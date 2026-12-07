@@ -38,6 +38,7 @@ fun StartScreen(
     history: List<Attempt>,
     onStart: (startOffsetDays: Long, alreadyOnDay: Int, dietPlan: String) -> Unit,
     modifier: Modifier = Modifier,
+    footer: @Composable () -> Unit = {},
 ) {
     var option by rememberSaveable { mutableStateOf(StartOption.TODAY) }
     var dayText by rememberSaveable { mutableStateOf("") }
@@ -112,5 +113,6 @@ fun StartScreen(
         ) {
             Text(if (option == StartOption.ALREADY && alreadyDay != null) "Continue from Day $alreadyDay" else "I'm in. Start the challenge")
         }
+        footer()
     }
 }

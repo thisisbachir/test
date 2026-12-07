@@ -1,8 +1,22 @@
-# 75 Hard tracker (Android)
+# BaxMax (Android)
 
-A private, offline Android app for tracking the 75 Hard challenge.
+A private, offline personal life app: daily habits, a 12-week training program, a retention streak,
+weigh-ins, business milestones and a Sunday review. The original 75 Hard tracker lives on inside it
+(More → 75 Hard).
 
-## What it does
+## Life features
+
+- **Today**: daily habits (custom, some tick themselves), today's session, pelvic floor sets, the streak card, Friday weigh-in, review prompt, next milestone.
+- **Train**: the 4-day upper/lower program (start date editable, 12 weeks, deload in week 7). The session logger shows last time's numbers as placeholders; ticking a set starts the rest timer (vibrates and beeps). Double-progression hints (+2.5 kg upper, +5 kg squat/deadlift, −10% after 3 stalled sessions).
+- **Exercise cards**: two-frame animations from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain), bundled in the APK so nothing loads from the internet. Exercises not in the dataset use drawn figures.
+- **Guided timers**: posture routine with per-item hold timers, a full-screen pelvic floor timer, abs finisher rounds.
+- **Progress**: 12-week chain grid (habits, gym, posture, pelvic, football, streak), weight and lift trends, weekly reviews.
+- **Streak**: neutral daily check-in (held / reset with a note), optional urge level, renamable, discreet mode. Left out of backups unless you turn it on.
+
+Stored data carries a schema version. When an older file is found it's copied to `tracker-v1-backup-*.json` before being migrated.
+`scripts/fetch_exercise_media.py` refreshes the bundled exercise images.
+
+## 75 Hard features
 
 - **Daily checklist** for the six rules: two 45-minute workouts (one outdoors), diet, no alcohol, a gallon of water, 10 pages of reading, and a progress photo.
 - **Water and page counters** with quick-add buttons (litres or ounces).
@@ -25,8 +39,8 @@ A private, offline Android app for tracking the 75 Hard challenge.
 
 The GitHub Actions workflow `.github/workflows/75hard-android.yml` builds a signed APK on every push that touches this folder:
 
-1. Open the repo's **Actions** tab → **75 Hard Android app** → the latest run → download the `75hard-apk` artifact (a zip containing `75hard.apk`).
-2. Every build also pushes the APK to the `75hard-apk` branch: open `https://github.com/<owner>/<repo>/raw/75hard-apk/75hard.apk` on your phone to download it directly. Builds from the default branch also publish `75hard.apk` under **Releases → 75 Hard tracker (latest)**. This is the easiest place to download it straight onto your phone.
+1. Open the repo's **Actions** tab → **BaxMax Android app** → the latest run → download the `75hard-apk` artifact (a zip containing `75hard.apk`).
+2. Every build also pushes the APK to the `75hard-apk` branch: open `https://github.com/<owner>/<repo>/raw/75hard-apk/75hard.apk` on your phone to download it directly. Builds from the default branch also publish `75hard.apk` under **Releases → BaxMax (latest)**. This is the easiest place to download it straight onto your phone.
 3. On the phone, open the APK and allow "Install unknown apps" for your browser or file manager when Android asks.
 
 Every build is signed with the same key (`app/signing/tracker.jks`), so new versions install over the old one without losing data. Never uninstall the app unless you've exported a backup: uninstalling deletes its private data.

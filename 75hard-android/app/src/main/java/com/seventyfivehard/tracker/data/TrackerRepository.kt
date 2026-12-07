@@ -37,18 +37,35 @@ class TrackerRepository private constructor(context: Context) {
     fun encode(data: AppData = _data.value, pretty: Boolean = false): String =
         (if (pretty) prettyJson else json).encodeToString(AppData.serializer(), data)
 
-    fun decode(text: String): AppData = json.decodeFromString(AppData.serializer(), text)
+    /** Accepts data from any schema version, migrating as needed. */
+    fun decode(text: String): AppData = Migration.migrate(text)
 
     private fun load(context: Context): AppData {
         val base = file.baseFile
         if (!base.exists()) return AppData()
-        return try {
-            decode(file.readFully().decodeToString())
+        val text = try {
+            file.readFully().decodeToString()
         } catch (e: Exception) {
-            // Never silently overwrite data we couldn't read.
-            base.copyTo(File(context.filesDir, "tracker-unreadable-${System.currentTimeMillis()}.json"), overwrite = true)
-            AppData()
+            return keepUnreadable(context, base)
         }
+        return try {
+            val version = Migration.versionOf(text)
+            if (version < SCHEMA_VERSION) {
+                // Keep the untouched old file before anything rewrites it.
+                File(context.filesDir, "tracker-v$version-backup-${System.currentTimeMillis()}.json").writeText(text)
+                Migration.migrate(text).also { write(it) }
+            } else {
+                Migration.migrate(text)
+            }
+        } catch (e: Exception) {
+            keepUnreadable(context, base)
+        }
+    }
+
+    // Never silently overwrite data we couldn't read.
+    private fun keepUnreadable(context: Context, base: File): AppData {
+        base.copyTo(File(context.filesDir, "tracker-unreadable-${System.currentTimeMillis()}.json"), overwrite = true)
+        return AppData()
     }
 
     private fun write(data: AppData) {

@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.seventyfivehard.tracker.reminders.Reminders
+import com.seventyfivehard.tracker.ui.Feedback
 import com.seventyfivehard.tracker.ui.LockScreen
 import com.seventyfivehard.tracker.ui.TrackerApp
 import com.seventyfivehard.tracker.ui.TrackerTheme
@@ -66,18 +67,20 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Feedback.appVisible = true
         val away = SystemClock.elapsedRealtime() - backgroundedAt
         if (backgroundedAt != 0L && away > RELOCK_AFTER_MS && viewModel.data.value.settings.appLock) locked = true
     }
 
     override fun onStop() {
         super.onStop()
+        Feedback.appVisible = false
         backgroundedAt = SystemClock.elapsedRealtime()
     }
 
     private fun authenticate() {
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock 75 Hard")
+            .setTitle("Unlock BaxMax")
             .setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
             .build()
         prompt.authenticate(info)

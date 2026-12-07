@@ -2,12 +2,36 @@ package com.seventyfivehard.tracker.data
 
 import kotlinx.serialization.Serializable
 
+const val SCHEMA_VERSION = 2
+
+/**
+ * Everything the app stores, in one JSON file.
+ *
+ * v1 had only the 75 Hard challenge at the top level (current/history/settings).
+ * v2 moves that under [challenge] and adds the rest of the life tracker.
+ * See [Migration] for the upgrade path.
+ */
 @Serializable
 data class AppData(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = SCHEMA_VERSION,
+    val challenge: ChallengeData = ChallengeData(),
+    val habits: HabitsData = HabitsData(),
+    val training: TrainingData = TrainingData(),
+    val retention: RetentionData = RetentionData(),
+    /** Body weight in kg keyed by ISO date. */
+    val weighIns: Map<String, Double> = emptyMap(),
+    val milestones: List<Milestone> = emptyList(),
+    /** Sunday reviews keyed by the ISO date of that week's Monday. */
+    val reviews: Map<String, WeeklyReview> = emptyMap(),
+    val settings: Settings = Settings(),
+)
+
+// ---------------------------------------------------------------- 75 Hard (unchanged from v1)
+
+@Serializable
+data class ChallengeData(
     val current: Attempt? = null,
     val history: List<Attempt> = emptyList(),
-    val settings: Settings = Settings(),
 )
 
 @Serializable
@@ -50,6 +74,134 @@ data class DayLog(
 @Serializable
 enum class WaterUnit { ML, OZ }
 
+// ---------------------------------------------------------------- Daily habits
+
+@Serializable
+enum class HabitKind {
+    /** Ticked by hand. */
+    MANUAL,
+    /** Done when a gym session is finished or the posture routine is done that day. */
+    AUTO_TRAINING,
+    /** Done when at least 2 pelvic floor sets are logged that day. */
+    AUTO_PELVIC,
+}
+
+@Serializable
+data class Habit(
+    val id: String,
+    val name: String,
+    val kind: HabitKind = HabitKind.MANUAL,
+    val archived: Boolean = false,
+)
+
+@Serializable
+data class HabitsData(
+    val list: List<Habit> = DEFAULT_HABITS,
+    /** Manual habits ticked, keyed by ISO date. */
+    val done: Map<String, Set<String>> = emptyMap(),
+)
+
+val DEFAULT_HABITS = listOf(
+    Habit("training", "Train (gym or posture routine)", HabitKind.AUTO_TRAINING),
+    Habit("pelvic", "Pelvic floor: 2+ sets", HabitKind.AUTO_PELVIC),
+    Habit("sleep", "Sleep 7+ hours"),
+    Habit("nutrition", "Hit protein and calories"),
+    Habit("read", "Read 10 pages"),
+    Habit("business", "Deep work on the business"),
+)
+
+// ---------------------------------------------------------------- Training
+
+@Serializable
+data class TrainingData(
+    /** Monday of program week 1. */
+    val programStart: String = "2026-12-07",
+    val sessions: List<WorkoutSession> = emptyList(),
+    /** Posture routine completed, keyed by ISO date. */
+    val posture: Set<String> = emptySet(),
+    /** Pelvic floor sets done, keyed by ISO date. */
+    val pelvic: Map<String, Int> = emptyMap(),
+    /** Dates with a football game. */
+    val football: Set<String> = emptySet(),
+)
+
+@Serializable
+data class WorkoutSession(
+    val id: Long,
+    val date: String,
+    /** [com.seventyfivehard.tracker.program.SessionDay] name. */
+    val day: String,
+    val week: Int,
+    val deload: Boolean = false,
+    val exercises: List<ExerciseLog> = emptyList(),
+    val absRounds: Int = 0,
+    val finished: Boolean = false,
+    val note: String = "",
+)
+
+@Serializable
+data class ExerciseLog(
+    val exerciseId: String,
+    val sets: List<SetLog> = emptyList(),
+)
+
+@Serializable
+data class SetLog(
+    val kg: Double? = null,
+    /** Reps, or seconds for timed exercises. */
+    val reps: Int? = null,
+    val done: Boolean = false,
+)
+
+// ---------------------------------------------------------------- Retention
+
+@Serializable
+data class RetentionPeriod(
+    /** First day of this streak. */
+    val start: String,
+    /** Date of the reset that ended it; null for the current streak. */
+    val resetOn: String? = null,
+    val note: String = "",
+)
+
+@Serializable
+data class RetentionDay(
+    /** 1 (calm) to 5 (strong); null when not logged. */
+    val urge: Int? = null,
+    val note: String = "",
+)
+
+@Serializable
+data class RetentionData(
+    val enabled: Boolean = true,
+    val label: String = "Retention",
+    val discreet: Boolean = false,
+    val periods: List<RetentionPeriod> = listOf(RetentionPeriod(start = "2026-11-22")),
+    val daily: Map<String, RetentionDay> = emptyMap(),
+)
+
+// ---------------------------------------------------------------- Milestones and reviews
+
+@Serializable
+data class Milestone(
+    val id: Long,
+    val title: String,
+    val targetDate: String? = null,
+    val doneDate: String? = null,
+    val note: String = "",
+)
+
+@Serializable
+data class WeeklyReview(
+    /** 1-5, how the week went overall. */
+    val rating: Int? = null,
+    val wins: String = "",
+    val obstacles: String = "",
+    val nextFocus: String = "",
+)
+
+// ---------------------------------------------------------------- Settings
+
 @Serializable
 data class Settings(
     val waterUnit: WaterUnit = WaterUnit.ML,
@@ -57,4 +209,6 @@ data class Settings(
     val reminderHour: Int = 20,
     val reminderMinute: Int = 0,
     val appLock: Boolean = false,
+    /** Backups leave retention data out unless this is on. */
+    val backupIncludesRetention: Boolean = false,
 )

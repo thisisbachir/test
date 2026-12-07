@@ -1,11 +1,26 @@
 package com.seventyfivehard.tracker.ui
 
 import android.app.Application
+import android.os.SystemClock
+import com.seventyfivehard.tracker.data.Habit
+import com.seventyfivehard.tracker.data.Milestone
+import com.seventyfivehard.tracker.data.RetentionData
+import com.seventyfivehard.tracker.data.RetentionDay
+import com.seventyfivehard.tracker.data.SetLog
+import com.seventyfivehard.tracker.data.WeeklyReview
+import com.seventyfivehard.tracker.data.WorkoutSession
+import com.seventyfivehard.tracker.domain.Life
+import com.seventyfivehard.tracker.domain.Retention
+import com.seventyfivehard.tracker.domain.Training
+import com.seventyfivehard.tracker.program.SessionDay
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.seventyfivehard.tracker.data.AppData
 import com.seventyfivehard.tracker.data.Backup
+import com.seventyfivehard.tracker.data.ChallengeData
 import com.seventyfivehard.tracker.data.DayLog
 import com.seventyfivehard.tracker.data.EndReason
 import com.seventyfivehard.tracker.data.Photos
@@ -45,26 +60,32 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         _messages.value = null
     }
 
-    private fun nextAttemptNumber(d: AppData) =
-        (d.history.maxOfOrNull { it.number } ?: 0).coerceAtLeast(d.current?.number ?: 0) + 1
+    /** Generic edit for screens; the transforms live in the domain objects. */
+    fun update(transform: (AppData) -> AppData) = repo.update(transform)
 
-    fun startChallenge(startOffsetDays: Long, alreadyOnDay: Int, dietPlan: String) = repo.update { d ->
+    private fun updateChallenge(transform: (ChallengeData) -> ChallengeData) =
+        repo.update { it.copy(challenge = transform(it.challenge)) }
+
+    private fun nextAttemptNumber(c: ChallengeData) =
+        (c.history.maxOfOrNull { it.number } ?: 0).coerceAtLeast(c.current?.number ?: 0) + 1
+
+    fun startChallenge(startOffsetDays: Long, alreadyOnDay: Int, dietPlan: String) = updateChallenge { c ->
         val anchor = _today.value.plusDays(startOffsetDays)
-        d.copy(current = newAttempt(nextAttemptNumber(d), anchor, alreadyOnDay, dietPlan.trim()))
+        c.copy(current = newAttempt(nextAttemptNumber(c), anchor, alreadyOnDay, dietPlan.trim()))
     }
 
-    fun updateDay(date: LocalDate, transform: (DayLog) -> DayLog) = repo.update { d ->
-        val attempt = d.current ?: return@update d
-        d.copy(current = attempt.withLog(date, transform(attempt.log(date))))
+    fun updateDay(date: LocalDate, transform: (DayLog) -> DayLog) = updateChallenge { c ->
+        val attempt = c.current ?: return@updateChallenge c
+        c.copy(current = attempt.withLog(date, transform(attempt.log(date))))
     }
 
-    fun setDietPlan(plan: String) = repo.update { d ->
-        d.copy(current = d.current?.copy(dietPlan = plan))
+    fun setDietPlan(plan: String) = updateChallenge { c ->
+        c.copy(current = c.current?.copy(dietPlan = plan))
     }
 
     /** Rules are rules: archive the failed attempt and start Day 1 today, keeping today's progress. */
-    fun restartAfterMiss() = repo.update { d ->
-        val attempt = d.current ?: return@update d
+    fun restartAfterMiss() = updateChallenge { d ->
+        val attempt = d.current ?: return@updateChallenge d
         val today = _today.value
         val missed = attempt.status(today) as? AttemptStatus.Missed
         val failed = attempt.copy(endDate = (missed?.date ?: today).toString(), endReason = EndReason.FAILED)
@@ -77,14 +98,146 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun abandon() = archive(EndReason.ABANDONED)
 
-    private fun archive(reason: EndReason) = repo.update { d ->
-        val attempt = d.current ?: return@update d
+    private fun archive(reason: EndReason) = updateChallenge { d ->
+        val attempt = d.current ?: return@updateChallenge d
         d.copy(current = null, history = d.history + attempt.copy(endDate = _today.value.toString(), endReason = reason))
     }
 
     fun updateSettings(transform: (Settings) -> Settings) {
         repo.update { it.copy(settings = transform(it.settings)) }
         Reminders.schedule(getApplication(), repo.data.value.settings)
+    }
+
+    // ---- Training ----
+
+    /** Opens the session for [date], creating it from the program if needed. Returns its id. */
+    fun openSession(date: LocalDate, day: SessionDay): Long {
+        val existing = data.value.training.sessions.lastOrNull { it.date == date.toString() && it.day == day.name }
+        if (existing != null) return existing.id
+        val id = System.currentTimeMillis()
+        val week = Training.week(data.value.training, date)
+        repo.update { d -> d.copy(training = d.training.copy(sessions = d.training.sessions + Training.newSession(id, date, day, week))) }
+        return id
+    }
+
+    fun updateSession(id: Long, transform: (WorkoutSession) -> WorkoutSession) = repo.update { d ->
+        d.copy(training = d.training.copy(sessions = d.training.sessions.map { if (it.id == id) transform(it) else it }))
+    }
+
+    fun updateSet(sessionId: Long, exerciseId: String, index: Int, transform: (SetLog) -> SetLog) = updateSession(sessionId) { s ->
+        s.copy(exercises = s.exercises.map { log ->
+            if (log.exerciseId != exerciseId) log
+            else log.copy(sets = log.sets.mapIndexed { i, set -> if (i == index) transform(set) else set })
+        })
+    }
+
+    fun changeSetCount(sessionId: Long, exerciseId: String, delta: Int) = updateSession(sessionId) { s ->
+        s.copy(exercises = s.exercises.map { log ->
+            if (log.exerciseId != exerciseId) log
+            else if (delta > 0) log.copy(sets = log.sets + SetLog())
+            else if (log.sets.size > 1) log.copy(sets = log.sets.dropLast(1))
+            else log
+        })
+    }
+
+    fun deleteSession(id: Long) = repo.update { d ->
+        d.copy(training = d.training.copy(sessions = d.training.sessions.filterNot { it.id == id }))
+    }
+
+    fun setProgramStart(date: LocalDate) = repo.update { d -> d.copy(training = d.training.copy(programStart = date.toString())) }
+
+    fun toggleFootball(date: LocalDate) = repo.update { d ->
+        val key = date.toString()
+        val f = d.training.football
+        d.copy(training = d.training.copy(football = if (key in f) f - key else f + key))
+    }
+
+    fun setPosture(date: LocalDate, done: Boolean) = repo.update { d ->
+        val key = date.toString()
+        val p = d.training.posture
+        d.copy(training = d.training.copy(posture = if (done) p + key else p - key))
+    }
+
+    fun addPelvicSet(date: LocalDate, delta: Int = 1) = repo.update { d ->
+        val key = date.toString()
+        val n = ((d.training.pelvic[key] ?: 0) + delta).coerceIn(0, 9)
+        d.copy(training = d.training.copy(pelvic = d.training.pelvic + (key to n)))
+    }
+
+    // ---- Rest timer ----
+
+    data class RestState(val endsAt: Long, val totalSec: Int, val label: String)
+
+    private val _rest = MutableStateFlow<RestState?>(null)
+    val rest: StateFlow<RestState?> = _rest.asStateFlow()
+    private var restJob: Job? = null
+
+    fun startRest(seconds: Int, label: String) {
+        if (seconds <= 0) return
+        restJob?.cancel()
+        val state = RestState(SystemClock.elapsedRealtime() + seconds * 1000L, seconds, label)
+        _rest.value = state
+        Feedback.showRestCountdown(getApplication(), seconds, label)
+        restJob = viewModelScope.launch {
+            while (true) {
+                val left = (_rest.value ?: return@launch).endsAt - SystemClock.elapsedRealtime()
+                if (left <= 0) break
+                delay(minOf(left, 500L))
+            }
+            _rest.value = null
+            Feedback.restOver(getApplication(), label)
+        }
+    }
+
+    fun extendRest(seconds: Int) {
+        val cur = _rest.value ?: return
+        val endsAt = cur.endsAt + seconds * 1000L
+        _rest.value = cur.copy(endsAt = endsAt, totalSec = cur.totalSec + seconds)
+        Feedback.showRestCountdown(getApplication(), ((endsAt - SystemClock.elapsedRealtime()) / 1000).toInt(), cur.label)
+    }
+
+    fun skipRest() {
+        restJob?.cancel()
+        _rest.value = null
+        Feedback.cancelRest(getApplication())
+    }
+
+    // ---- Retention ----
+
+    fun updateRetention(transform: (RetentionData) -> RetentionData) = repo.update { it.copy(retention = transform(it.retention)) }
+
+    fun resetRetention(date: LocalDate, note: String) = updateRetention { Retention.reset(it, date, note) }
+
+    fun undoRetentionReset() = updateRetention { Retention.undoLastReset(it) }
+
+    fun setRetentionDay(date: LocalDate, transform: (RetentionDay) -> RetentionDay) = updateRetention { r ->
+        val key = date.toString()
+        r.copy(daily = r.daily + (key to transform(r.daily[key] ?: RetentionDay())))
+    }
+
+    // ---- Weigh-ins, milestones, reviews, habits ----
+
+    fun setWeight(date: LocalDate, kg: Double?) = repo.update { d ->
+        val key = date.toString()
+        d.copy(weighIns = if (kg == null) d.weighIns - key else d.weighIns + (key to kg))
+    }
+
+    fun saveMilestone(m: Milestone) = repo.update { d ->
+        val exists = d.milestones.any { it.id == m.id }
+        d.copy(milestones = if (exists) d.milestones.map { if (it.id == m.id) m else it } else d.milestones + m)
+    }
+
+    fun deleteMilestone(id: Long) = repo.update { d -> d.copy(milestones = d.milestones.filterNot { it.id == id }) }
+
+    fun updateReview(monday: LocalDate, transform: (WeeklyReview) -> WeeklyReview) = repo.update { d ->
+        val key = monday.toString()
+        d.copy(reviews = d.reviews + (key to transform(d.reviews[key] ?: WeeklyReview())))
+    }
+
+    fun toggleHabit(id: String, date: LocalDate) = repo.update { Life.toggleHabit(it, id, date) }
+
+    fun updateHabits(transform: (List<Habit>) -> List<Habit>) = repo.update { d ->
+        d.copy(habits = d.habits.copy(list = transform(d.habits.list)))
     }
 
     // ---- Photos ----

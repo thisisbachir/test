@@ -1,0 +1,148 @@
+package com.seventyfivehard.tracker.domain
+
+import com.seventyfivehard.tracker.data.ExerciseLog
+import com.seventyfivehard.tracker.data.SetLog
+import com.seventyfivehard.tracker.data.TrainingData
+import com.seventyfivehard.tracker.data.WorkoutSession
+import com.seventyfivehard.tracker.program.Exercise
+import com.seventyfivehard.tracker.program.PelvicDose
+import com.seventyfivehard.tracker.program.PlanDay
+import com.seventyfivehard.tracker.program.Program
+import com.seventyfivehard.tracker.program.SessionDay
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToLong
+
+sealed interface Hint {
+    /** Every set hit the top of the range last time. */
+    data class AddWeight(val increment: Double, val newKg: Double) : Hint
+    /** Same weight for 3 sessions without more reps. */
+    data class DropWeight(val newKg: Double) : Hint
+    /** Bodyweight move at the top of its range: make it harder. */
+    data object MakeHarder : Hint
+}
+
+object Training {
+    fun start(t: TrainingData): LocalDate = LocalDate.parse(t.programStart)
+
+    /** 1-based program week. 0 or less before the program starts; above 12 after it ends. */
+    fun week(t: TrainingData, date: LocalDate): Int =
+        Math.floorDiv(ChronoUnit.DAYS.between(start(t), date), 7L).toInt() + 1
+
+    fun isDeload(week: Int) = week == Program.DELOAD_WEEK
+
+    fun plan(date: LocalDate): PlanDay = Program.weekly.getValue(date.dayOfWeek)
+
+    fun gymDay(date: LocalDate): SessionDay? = (plan(date) as? PlanDay.Gym)?.day
+
+    fun pelvicDose(week: Int): PelvicDose {
+        val w = week.coerceIn(1, Program.WEEKS)
+        return Program.pelvicDoses.first { w in it.weeks }
+    }
+
+    fun targetSets(exercise: Exercise, deload: Boolean): Int =
+        if (deload) ceil(exercise.sets / 2.0).toInt() else exercise.sets
+
+    fun newSession(id: Long, date: LocalDate, day: SessionDay, week: Int): WorkoutSession {
+        val deload = isDeload(week)
+        val exercises = Program.sessions.getValue(day).exercises.map { ex ->
+            ExerciseLog(ex.id, List(targetSets(ex, deload)) { SetLog() })
+        }
+        return WorkoutSession(id = id, date = date.toString(), day = day.name, week = week, deload = deload, exercises = exercises)
+    }
+
+    fun sessionOn(t: TrainingData, date: LocalDate): WorkoutSession? =
+        t.sessions.lastOrNull { it.date == date.toString() }
+
+    // ------------------------------------------------------------ history
+
+    private val chronological = compareBy<WorkoutSession>({ it.date }, { it.id })
+
+    fun doneSets(log: ExerciseLog): List<SetLog> = log.sets.filter { it.done }
+
+    /** Sessions with at least one done set of [exerciseId], oldest first, optionally only before [current]. */
+    fun history(t: TrainingData, exerciseId: String, current: WorkoutSession? = null): List<Pair<WorkoutSession, ExerciseLog>> =
+        t.sessions.sortedWith(chronological)
+            .filter { current == null || chronological.compare(it, current) < 0 }
+            .mapNotNull { s -> s.exercises.firstOrNull { it.exerciseId == exerciseId }?.takeIf { doneSets(it).isNotEmpty() }?.let { s to it } }
+
+    fun roundTo(kg: Double, step: Double = 2.5): Double = (kg / step).roundToLong() * step
+
+    /** Greyed-out numbers for each set: last session's (deload: 60% of the last normal session's weight). */
+    fun placeholders(t: TrainingData, exercise: Exercise, current: WorkoutSession): List<SetLog?> {
+        val pool = history(t, exercise.id, current)
+        val source = (if (current.deload) pool.filterNot { it.first.deload } else pool).lastOrNull()?.second
+            ?: pool.lastOrNull()?.second
+            ?: return List(current.exercises.firstOrNull { it.exerciseId == exercise.id }?.sets?.size ?: 0) { null }
+        val done = doneSets(source)
+        val count = current.exercises.firstOrNull { it.exerciseId == exercise.id }?.sets?.size ?: 0
+        return List(count) { i ->
+            val s = done.getOrNull(i) ?: done.last()
+            if (current.deload && s.kg != null && s.kg > 0) s.copy(kg = roundTo(s.kg * Program.DELOAD_WEIGHT), done = false)
+            else s.copy(done = false)
+        }
+    }
+
+    fun topKg(log: ExerciseLog): Double? = doneSets(log).mapNotNull { it.kg }.maxOrNull()
+
+    private val setOrder = compareBy<SetLog>({ it.kg ?: Double.NEGATIVE_INFINITY }, { it.reps ?: 0 })
+
+    /** Heaviest done set, ties broken by reps. */
+    fun bestSet(log: ExerciseLog): SetLog? = doneSets(log).maxWithOrNull(setOrder)
+
+    fun beats(a: SetLog, b: SetLog) = setOrder.compare(a, b) > 0
+
+    /** Progression hint for the next session, from normal (non-deload) sessions before [current]. */
+    fun hint(t: TrainingData, exercise: Exercise, current: WorkoutSession? = null): Hint? {
+        val logs = history(t, exercise.id, current).filterNot { it.first.deload }.map { it.second }
+        val last = logs.lastOrNull() ?: return null
+        val done = doneSets(last)
+        val toppedOut = done.size >= exercise.sets && done.all { (it.reps ?: 0) >= exercise.repsMax }
+        if (!exercise.weighted) return if (toppedOut) Hint.MakeHarder else null
+        val kg = topKg(last)
+        if (toppedOut && kg != null) return Hint.AddWeight(exercise.increment, kg + exercise.increment)
+        if (logs.size >= 3 && kg != null) {
+            val lastThree = logs.takeLast(3)
+            val sameWeight = lastThree.all { topKg(it) == kg }
+            val reps = lastThree.map { l -> doneSets(l).filter { it.kg == kg }.sumOf { it.reps ?: 0 } }
+            if (sameWeight && reps.last() <= reps.first()) {
+                // 10% less load; for assisted pull-ups (negative kg) that means more assistance.
+                return Hint.DropWeight(roundTo(kg - abs(kg) * 0.1))
+            }
+        }
+        return null
+    }
+
+    data class HistoryPoint(val date: LocalDate, val best: SetLog, val pr: Boolean, val deload: Boolean, val sets: List<SetLog>)
+
+    /** One point per session with that exercise; PR = best set beat every earlier one. */
+    fun exerciseHistory(t: TrainingData, exerciseId: String): List<HistoryPoint> {
+        var record: SetLog? = null
+        return history(t, exerciseId).mapNotNull { (session, log) ->
+            val best = bestSet(log) ?: return@mapNotNull null
+            val previous = record
+            // The first session sets the bar; it isn't a PR.
+            val pr = previous != null && beats(best, previous)
+            if (previous == null || pr) record = best
+            HistoryPoint(LocalDate.parse(session.date), best, pr, session.deload, doneSets(log))
+        }
+    }
+
+    /** Did any lift beat its previous best during [from]..[to]? Count of exercises that went up. */
+    fun liftsUp(t: TrainingData, from: LocalDate, to: LocalDate): Int =
+        Program.allExercises.count { ex ->
+            val points = exerciseHistory(t, ex.id)
+            points.any { it.pr && !it.date.isBefore(from) && !it.date.isAfter(to) }
+        }
+
+    fun finishedSessions(t: TrainingData, from: LocalDate, to: LocalDate): List<WorkoutSession> =
+        t.sessions.filter { s -> s.finished && LocalDate.parse(s.date).let { !it.isBefore(from) && !it.isAfter(to) } }
+
+    fun pelvicSets(t: TrainingData, date: LocalDate): Int = t.pelvic[date.toString()] ?: 0
+
+    fun formatKg(kg: Double): String =
+        if (kg == floor(kg)) kg.toLong().toString() else "%.1f".format(kg)
+}

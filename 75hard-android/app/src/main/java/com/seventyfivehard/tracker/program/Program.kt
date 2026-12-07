@@ -1,0 +1,214 @@
+package com.seventyfivehard.tracker.program
+
+import java.time.DayOfWeek
+
+/*
+ * The training program. Edit exercises, sets, reps, rest times and cues here;
+ * no UI code needs to change. Exercise ids must stay stable once you've logged
+ * sessions, because history is stored by id. Images are mapped in MediaMap.kt.
+ */
+
+enum class RepUnit { REPS, SECONDS }
+
+enum class Lift {
+    /** +2.5 kg when progressing. */
+    UPPER,
+    /** +5 kg when progressing (squats and deadlifts). */
+    HEAVY_LOWER,
+    /** +2.5 kg, smaller muscles or machines. */
+    LOWER,
+    /** No weight: progress by reps or seconds. */
+    BODYWEIGHT,
+}
+
+data class Exercise(
+    val id: String,
+    val name: String,
+    val sets: Int,
+    val repsMin: Int,
+    val repsMax: Int,
+    val restSec: Int,
+    val lift: Lift,
+    val unit: RepUnit = RepUnit.REPS,
+    val perSide: Boolean = false,
+    /** Done back to back with the next exercise; rest comes after the partner's set. */
+    val supersetWithNext: Boolean = false,
+    /** Your own one-line reminder, shown on the exercise card. */
+    val cue: String = "",
+    /** Optional link (e.g. Bilibili) opened outside the app. */
+    val videoUrl: String? = null,
+) {
+    val increment: Double get() = if (lift == Lift.HEAVY_LOWER) 5.0 else 2.5
+    val weighted: Boolean get() = lift != Lift.BODYWEIGHT
+    val targetLabel: String
+        get() {
+            val range = if (repsMin == repsMax) "$repsMin" else "$repsMin-$repsMax"
+            val suffix = when {
+                unit == RepUnit.SECONDS -> " s"
+                else -> ""
+            }
+            return "$sets x $range$suffix${if (perSide) " per side" else ""}"
+        }
+}
+
+data class AbsCircuit(val a: Exercise, val b: Exercise, val rounds: Int = 3, val restSec: Int = 45)
+
+enum class SessionDay(val title: String, val focus: String) {
+    UPPER_A("Upper A", "Chest and back, horizontal"),
+    LOWER_A("Lower A", "Squat focus"),
+    UPPER_B("Upper B", "Back and shoulders, vertical"),
+    LOWER_B("Lower B", "Hinge focus"),
+}
+
+data class Session(val day: SessionDay, val exercises: List<Exercise>, val abs: AbsCircuit)
+
+/** What a weekday holds in the plan. */
+sealed interface PlanDay {
+    data class Gym(val day: SessionDay) : PlanDay
+    /** Football or rest, plus the standalone posture routine. */
+    data object FootballOrPosture : PlanDay
+    data object RestOrWalk : PlanDay
+}
+
+data class PostureItem(
+    val id: String,
+    val name: String,
+    val dose: String,
+    val cue: String,
+    /** Seconds per hold or stretch when the item is timed; null when you just count reps. */
+    val holdSec: Int? = null,
+    /** How many timed holds (per side items count both sides). */
+    val holds: Int = 1,
+    val restSec: Int = 0,
+)
+
+data class PelvicDose(
+    val weeks: IntRange,
+    val slowHolds: Int,
+    val holdSec: Int,
+    val holdRestSec: Int,
+    /** Extra long holds added in the last block (3 x 20 s). */
+    val longHolds: Int = 0,
+    val longHoldSec: Int = 0,
+    val quickFlicks: Int,
+    val reverseKegels: Int,
+    val reverseSec: Int,
+    val position: String,
+)
+
+object Program {
+    const val WEEKS = 12
+    const val DELOAD_WEEK = 7
+    const val DELOAD_WEIGHT = 0.6
+
+    val weekly: Map<DayOfWeek, PlanDay> = mapOf(
+        DayOfWeek.MONDAY to PlanDay.Gym(SessionDay.UPPER_A),
+        DayOfWeek.TUESDAY to PlanDay.FootballOrPosture,
+        DayOfWeek.WEDNESDAY to PlanDay.Gym(SessionDay.LOWER_A),
+        DayOfWeek.THURSDAY to PlanDay.FootballOrPosture,
+        DayOfWeek.FRIDAY to PlanDay.Gym(SessionDay.UPPER_B),
+        DayOfWeek.SATURDAY to PlanDay.RestOrWalk,
+        DayOfWeek.SUNDAY to PlanDay.Gym(SessionDay.LOWER_B),
+    )
+
+    private val deadHang = Exercise("dead_hang", "Dead hang", 1, 30, 45, 0, Lift.BODYWEIGHT, RepUnit.SECONDS,
+        cue = "Shoulders relaxed, just hang")
+
+    val sessions: Map<SessionDay, Session> = listOf(
+        Session(
+            SessionDay.UPPER_A,
+            listOf(
+                Exercise("bench_press", "Barbell bench press", 4, 6, 8, 150, Lift.UPPER),
+                Exercise("chest_supported_row", "Chest-supported row", 4, 8, 10, 120, Lift.UPPER),
+                Exercise("db_shoulder_press", "Seated DB shoulder press", 3, 8, 10, 90, Lift.UPPER),
+                Exercise("lat_pulldown", "Lat pulldown", 3, 10, 12, 90, Lift.UPPER),
+                Exercise("face_pull", "Face pull", 3, 15, 15, 60, Lift.UPPER),
+                Exercise("db_curl", "DB curl", 2, 10, 12, 0, Lift.UPPER, supersetWithNext = true),
+                Exercise("triceps_pushdown", "Triceps pushdown", 2, 10, 12, 60, Lift.UPPER),
+                deadHang,
+            ),
+            AbsCircuit(
+                Exercise("hanging_knee_raise", "Hanging knee raise", 1, 10, 15, 0, Lift.BODYWEIGHT),
+                Exercise("plank", "Plank", 1, 30, 60, 0, Lift.BODYWEIGHT, RepUnit.SECONDS),
+            ),
+        ),
+        Session(
+            SessionDay.LOWER_A,
+            listOf(
+                Exercise("back_squat", "Back squat", 4, 6, 8, 150, Lift.HEAVY_LOWER),
+                Exercise("romanian_deadlift", "Romanian deadlift", 3, 8, 10, 120, Lift.LOWER),
+                Exercise("bulgarian_split_squat", "Bulgarian split squat", 3, 8, 8, 90, Lift.LOWER, perSide = true),
+                Exercise("lying_leg_curl", "Lying leg curl", 3, 10, 12, 60, Lift.LOWER),
+                Exercise("standing_calf_raise", "Standing calf raise", 3, 12, 15, 60, Lift.LOWER),
+            ),
+            AbsCircuit(
+                Exercise("dead_bug", "Dead bug", 1, 8, 8, 0, Lift.BODYWEIGHT, perSide = true),
+                Exercise("pallof_press", "Pallof press", 1, 10, 10, 0, Lift.BODYWEIGHT, perSide = true),
+            ),
+        ),
+        Session(
+            SessionDay.UPPER_B,
+            listOf(
+                Exercise("pull_up", "Pull-up (assisted allowed)", 4, 6, 10, 120, Lift.UPPER,
+                    cue = "Log assistance as negative kg, e.g. -20"),
+                Exercise("incline_db_press", "Incline DB press", 4, 8, 10, 120, Lift.UPPER),
+                Exercise("one_arm_db_row", "One-arm DB row", 3, 10, 10, 90, Lift.UPPER, perSide = true),
+                Exercise("cable_lateral_raise", "Cable lateral raise", 3, 12, 15, 60, Lift.UPPER),
+                Exercise("reverse_fly", "Reverse fly", 3, 15, 15, 60, Lift.UPPER),
+                Exercise("hammer_curl", "Hammer curl", 2, 12, 12, 0, Lift.UPPER, supersetWithNext = true),
+                Exercise("overhead_triceps_extension", "Overhead triceps extension", 2, 12, 12, 60, Lift.UPPER),
+                deadHang,
+            ),
+            AbsCircuit(
+                Exercise("cable_crunch", "Cable crunch", 1, 12, 15, 0, Lift.BODYWEIGHT),
+                Exercise("side_plank", "Side plank", 1, 30, 45, 0, Lift.BODYWEIGHT, RepUnit.SECONDS, perSide = true),
+            ),
+        ),
+        Session(
+            SessionDay.LOWER_B,
+            listOf(
+                Exercise("deadlift", "Trap-bar or conventional deadlift", 4, 5, 5, 180, Lift.HEAVY_LOWER),
+                Exercise("leg_press", "Leg press", 3, 10, 12, 120, Lift.LOWER),
+                Exercise("hip_thrust", "Barbell hip thrust", 3, 8, 10, 90, Lift.LOWER),
+                Exercise("leg_extension", "Leg extension", 2, 12, 15, 60, Lift.LOWER),
+                Exercise("seated_calf_raise", "Seated calf raise", 3, 15, 15, 60, Lift.LOWER),
+            ),
+            AbsCircuit(
+                Exercise("ab_wheel", "Ab wheel rollout (knees)", 1, 8, 12, 0, Lift.BODYWEIGHT),
+                Exercise("hollow_hold", "Hollow body hold", 1, 20, 40, 0, Lift.BODYWEIGHT, RepUnit.SECONDS),
+            ),
+        ),
+    ).associateBy { it.day }
+
+    val posture: List<PostureItem> = listOf(
+        PostureItem("cat_cow", "Cat-cow", "8 slow reps", "Move one segment of the spine at a time"),
+        PostureItem("thoracic_extension", "Foam roller thoracic extension", "10 reps",
+            "Roller under the upper back, hands behind head, lower back stays down"),
+        PostureItem("open_book", "Open book", "8 per side", "Knees stacked, follow the top hand with your eyes"),
+        PostureItem("chin_tuck", "Chin tucks", "10 x 5 s hold", "Make a double chin, back of the neck long, eyes level",
+            holdSec = 5, holds = 10, restSec = 2),
+        PostureItem("wall_slide", "Wall slides", "10 reps", "Back, head and forearms on the wall, slide up without arching"),
+        PostureItem("band_pull_apart", "Band pull-aparts", "15 reps", "Arms straight, squeeze shoulder blades back and down"),
+        PostureItem("hip_flexor_stretch", "Half-kneeling hip flexor stretch", "30 s per side",
+            "Squeeze the back glute, tuck the pelvis, don't lean back", holdSec = 30, holds = 2, restSec = 5),
+        PostureItem("glute_bridge", "Glute bridge", "12 reps, 2 s squeeze", "Ribs down, push through heels"),
+    )
+
+    val pelvicDoses: List<PelvicDose> = listOf(
+        PelvicDose(1..3, 10, 5, 5, quickFlicks = 10, reverseKegels = 5, reverseSec = 5, position = "Lying down"),
+        PelvicDose(4..6, 10, 8, 8, quickFlicks = 15, reverseKegels = 8, reverseSec = 5, position = "Sitting"),
+        PelvicDose(7..9, 10, 10, 10, quickFlicks = 20, reverseKegels = 10, reverseSec = 5, position = "Standing"),
+        PelvicDose(10..12, 10, 10, 10, longHolds = 3, longHoldSec = 20, quickFlicks = 20, reverseKegels = 10,
+            reverseSec = 8, position = "Standing and walking"),
+    )
+
+    const val PELVIC_SETS_TARGET = 2
+    const val PELVIC_SETS_MAX = 3
+
+    /** Every exercise, for history and the library. */
+    val allExercises: List<Exercise> by lazy {
+        sessions.values.flatMap { it.exercises + it.abs.a + it.abs.b }.distinctBy { it.id }
+    }
+
+    fun exercise(id: String): Exercise? = allExercises.firstOrNull { it.id == id }
+}

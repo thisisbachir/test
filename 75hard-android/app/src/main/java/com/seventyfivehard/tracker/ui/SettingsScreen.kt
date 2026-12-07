@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,12 +43,10 @@ import com.seventyfivehard.tracker.data.AppData
 import com.seventyfivehard.tracker.data.WaterUnit
 import java.time.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val settings = data.settings
-    var confirmAbandon by remember { mutableStateOf(false) }
     var confirmImport by remember { mutableStateOf(false) }
 
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -64,29 +60,11 @@ fun SettingsScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Mod
         if (uri != null) vm.importBackup(uri)
     }
 
-    Column(
-        modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-    ) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 20.dp))
-
-        SectionLabel("Water")
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            WaterUnit.entries.forEachIndexed { i, unit ->
-                SegmentedButton(
-                    selected = settings.waterUnit == unit,
-                    onClick = { vm.updateSettings { it.copy(waterUnit = unit) } },
-                    shape = SegmentedButtonDefaults.itemShape(i, WaterUnit.entries.size),
-                ) { Text(if (unit == WaterUnit.ML) "Litres (ml)" else "Ounces (oz)") }
-            }
-        }
-
+    DetailScreen("Settings", modifier) {
         SectionLabel("Daily reminder")
         SettingRow(
-            title = "Remind me if tasks are left",
-            subtitle = "Only fires when today isn't finished yet",
+            title = "Remind me if things are left",
+            subtitle = "Habits, pelvic floor sets and 75 Hard tasks. Silent when the day is done.",
             checked = settings.reminderEnabled,
             onCheckedChange = { on ->
                 val needsPermission = Build.VERSION.SDK_INT >= 33 &&
@@ -132,7 +110,74 @@ fun SettingsScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Mod
             modifier = Modifier.padding(vertical = 4.dp),
         )
 
-        data.current?.let { attempt ->
+        SectionLabel("Backup")
+        Text(
+            "Saves your data and photos to a .zip file you control, e.g. to move to a new phone.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        SettingRow(
+            title = "Include ${data.retention.label.lowercase()} data",
+            subtitle = "Off: it stays on this phone, and restoring a backup keeps this phone's copy",
+            checked = settings.backupIncludesRetention,
+            onCheckedChange = { on -> vm.updateSettings { it.copy(backupIncludesRetention = on) } },
+        )
+        Spacer(Modifier.height(8.dp))
+        Row {
+            Button(onClick = { exportLauncher.launch("baxmax-backup-${LocalDate.now()}.zip") }, Modifier.weight(1f)) { Text("Export") }
+            Spacer(Modifier.padding(4.dp))
+            OutlinedButton(onClick = { confirmImport = true }, Modifier.weight(1f)) { Text("Restore") }
+        }
+
+        SectionLabel("About")
+        Text(
+            "BaxMax keeps your habits, training, challenge and progress in one private place.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Exercise images: free-exercise-db (public domain)",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+
+    if (confirmImport) {
+        AlertDialog(
+            onDismissRequest = { confirmImport = false },
+            title = { Text("Restore a backup?") },
+            text = { Text("This replaces everything currently in the app with the backup's contents. Backups from the 75 Hard version work too.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmImport = false
+                    importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+                }) { Text("Choose file") }
+            },
+            dismissButton = { TextButton(onClick = { confirmImport = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** 75 Hard-only options, shown inside the challenge screen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChallengeSettings(vm: TrackerViewModel, data: AppData) {
+    val settings = data.settings
+    var confirmAbandon by remember { mutableStateOf(false) }
+    Column {
+        SectionLabel("Water")
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            WaterUnit.entries.forEachIndexed { i, unit ->
+                SegmentedButton(
+                    selected = settings.waterUnit == unit,
+                    onClick = { vm.updateSettings { it.copy(waterUnit = unit) } },
+                    shape = SegmentedButtonDefaults.itemShape(i, WaterUnit.entries.size),
+                ) { Text(if (unit == WaterUnit.ML) "Litres (ml)" else "Ounces (oz)") }
+            }
+        }
+
+        data.challenge.current?.let { attempt ->
             SectionLabel("Your diet")
             SyncedTextField(
                 key = "diet-${attempt.number}",
@@ -142,22 +187,6 @@ fun SettingsScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Mod
                 singleLine = false,
                 modifier = Modifier.fillMaxWidth(),
             )
-        }
-
-        SectionLabel("Backup")
-        Text(
-            "Saves your logs and photos to a .zip file you control (e.g. to move to a new phone).",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
-        Row {
-            Button(onClick = { exportLauncher.launch("75hard-backup-${LocalDate.now()}.zip") }, Modifier.weight(1f)) { Text("Export") }
-            Spacer(Modifier.padding(4.dp))
-            OutlinedButton(onClick = { confirmImport = true }, Modifier.weight(1f)) { Text("Restore") }
-        }
-
-        if (data.current != null) {
             SectionLabel("Challenge")
             OutlinedButton(
                 onClick = { confirmAbandon = true },
@@ -190,24 +219,10 @@ fun SettingsScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Mod
             dismissButton = { TextButton(onClick = { confirmAbandon = false }) { Text("Keep going") } },
         )
     }
-    if (confirmImport) {
-        AlertDialog(
-            onDismissRequest = { confirmImport = false },
-            title = { Text("Restore a backup?") },
-            text = { Text("This replaces everything currently in the app with the backup's contents.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmImport = false
-                    importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
-                }) { Text("Choose file") }
-            },
-            dismissButton = { TextButton(onClick = { confirmImport = false }) { Text("Cancel") } },
-        )
-    }
 }
 
 @Composable
-private fun SettingRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+fun SettingRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable { onCheckedChange(!checked) }.padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

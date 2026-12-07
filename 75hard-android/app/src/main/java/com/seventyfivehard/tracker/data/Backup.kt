@@ -16,7 +16,10 @@ object Backup {
         val out = context.contentResolver.openOutputStream(target) ?: error("Can't write to that location")
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(DATA_ENTRY))
-            zip.write(repo.encode(pretty = true).encodeToByteArray())
+            val data = repo.encode(pretty = true)
+            // Retention stays on this phone unless the user opted in.
+            val text = if (repo.data.value.settings.backupIncludesRetention) data else Migration.withoutKey(data, "retention")
+            zip.write(text.encodeToByteArray())
             zip.closeEntry()
             Photos.dir(context).listFiles()?.filter { it.isFile }?.forEach { photo ->
                 zip.putNextEntry(ZipEntry(PHOTO_PREFIX + photo.name))
@@ -35,7 +38,13 @@ object Backup {
                 val entry = zip.nextEntry ?: break
                 when {
                     entry.isDirectory -> Unit
-                    entry.name == DATA_ENTRY -> data = repo.decode(zip.readBytes().decodeToString())
+                    entry.name == DATA_ENTRY -> {
+                        val text = zip.readBytes().decodeToString()
+                        val decoded = repo.decode(text)
+                        // A backup without retention keeps what this phone already has.
+                        data = if (Migration.hasKey(text, "retention")) decoded
+                        else decoded.copy(retention = repo.data.value.retention)
+                    }
                     entry.name.startsWith(PHOTO_PREFIX) -> {
                         // Only take the bare file name so entries can't escape the photos folder.
                         val name = File(entry.name).name

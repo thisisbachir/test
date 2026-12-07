@@ -19,6 +19,9 @@ import com.seventyfivehard.tracker.R
 import com.seventyfivehard.tracker.data.Settings
 import com.seventyfivehard.tracker.data.TrackerRepository
 import com.seventyfivehard.tracker.domain.AttemptStatus
+import com.seventyfivehard.tracker.domain.Life
+import com.seventyfivehard.tracker.domain.Training
+import com.seventyfivehard.tracker.program.Program
 import com.seventyfivehard.tracker.domain.Task
 import com.seventyfivehard.tracker.domain.log
 import com.seventyfivehard.tracker.domain.status
@@ -50,11 +53,27 @@ object Reminders {
     @SuppressLint("MissingPermission")
     fun notifyIfUnfinished(context: Context) {
         val data = TrackerRepository.get(context).data.value
-        val attempt = data.current ?: return
         val today = LocalDate.now()
-        val status = attempt.status(today) as? AttemptStatus.Active ?: return
-        val left = Task.entries.filterNot { it.isDone(attempt.log(today)) }
-        if (left.isEmpty()) return
+        val lines = mutableListOf<String>()
+        var title: String? = null
+        data.challenge.current?.let { attempt ->
+            val status = attempt.status(today) as? AttemptStatus.Active ?: return@let
+            val left = Task.entries.filterNot { it.isDone(attempt.log(today)) }
+            if (left.isNotEmpty()) {
+                title = "75 Hard day ${status.day}: ${left.size} task${if (left.size == 1) "" else "s"} left"
+                lines += left.joinToString(" · ") { it.title }
+            }
+        }
+        val habitsLeft = Life.activeHabits(data).filterNot { Life.habitDone(data, it, today) }
+        if (habitsLeft.isNotEmpty()) {
+            if (title == null) title = "${habitsLeft.size} habit${if (habitsLeft.size == 1) "" else "s"} left today"
+            lines += "Habits: " + habitsLeft.joinToString(" · ") { it.name }
+        }
+        val pelvic = Training.pelvicSets(data.training, today)
+        if (pelvic < Program.PELVIC_SETS_TARGET) lines += "Pelvic floor: $pelvic of ${Program.PELVIC_SETS_TARGET} sets"
+        if (title == null && lines.isEmpty()) return
+        val body = lines.joinToString("\n")
+        val heading = title ?: "Evening check-in"
 
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -68,13 +87,11 @@ object Reminders {
             context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val title = "Day ${status.day}: ${left.size} task${if (left.size == 1) "" else "s"} left"
-        val body = left.joinToString(" · ") { it.title }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$body\n\nMiss one and it's back to Day 1."))
+            .setContentTitle(heading)
+            .setContentText(lines.firstOrNull() ?: "")
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
