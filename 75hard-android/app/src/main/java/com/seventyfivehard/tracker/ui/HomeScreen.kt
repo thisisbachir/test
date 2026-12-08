@@ -202,7 +202,7 @@ fun UpNextCard(vm: TrackerViewModel, data: AppData, date: LocalDate) {
                 val doneSets = session?.exercises?.sumOf { l -> l.sets.count { it.done } } ?: 0
                 val allSets = session?.exercises?.sumOf { it.sets.size } ?: 0
                 when {
-                    session?.finished == true -> DoneRow("Workout done · $doneSets sets") { nav.push(Routes.session(session.id)) }
+                    session?.finished == true -> DoneRow("Workout done · $doneSets sets") { nav.push(Routes.summary(session.id)) }
                     session != null -> {
                         Bar(if (allSets == 0) 0f else doneSets.toFloat() / allSets)
                         Spacer(Modifier.height(10.dp))

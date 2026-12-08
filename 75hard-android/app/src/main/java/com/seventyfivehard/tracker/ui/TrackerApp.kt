@@ -85,6 +85,9 @@ object Routes {
     fun pelvic(date: LocalDate) = "pelvic:$date"
     fun review(monday: LocalDate) = "review:$monday"
     fun reader(bookId: Long) = "reader:$bookId"
+    fun practice(id: String, date: LocalDate) = "practice:$id:$date"
+    fun summary(sessionId: Long) = "summary:$sessionId"
+    fun routine(day: com.seventyfivehard.tracker.program.SessionDay) = "routine:${day.name}"
     const val CHALLENGE = "challenge"
     const val HABITS = "habits"
     const val MILESTONES = "milestones"
@@ -200,6 +203,9 @@ fun RouteScreen(route: String, vm: TrackerViewModel, data: AppData, today: Local
         "pelvic" -> PelvicTimerScreen(vm, data, LocalDate.parse(arg), modifier)
         "review" -> ReviewScreen(vm, data, LocalDate.parse(arg), today, modifier)
         "reader" -> ReaderScreen(vm, data, arg.toLong(), today, modifier)
+        "practice" -> PracticeScreen(vm, data, arg.substringBefore(':'), LocalDate.parse(arg.substringAfter(':')), modifier)
+        "summary" -> WorkoutSummaryScreen(vm, data, arg.toLong(), modifier)
+        "routine" -> RoutineScreen(vm, data, com.seventyfivehard.tracker.program.SessionDay.valueOf(arg), today, modifier)
         Routes.CHALLENGE -> ChallengeScreen(vm, data, today, modifier)
         Routes.HABITS -> HabitsScreen(vm, data, modifier)
         Routes.MILESTONES -> MilestonesScreen(vm, data, today, modifier)

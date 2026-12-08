@@ -124,6 +124,8 @@ data class TrainingData(
     val pelvic: Map<String, Int> = emptyMap(),
     /** Dates with a football game. */
     val football: Set<String> = emptySet(),
+    /** Guided practices finished (ids from Practices), keyed by ISO date. */
+    val practices: Map<String, Set<String>> = emptyMap(),
 )
 
 @Serializable
@@ -138,6 +140,10 @@ data class WorkoutSession(
     val absRounds: Int = 0,
     val finished: Boolean = false,
     val note: String = "",
+    /** Wall-clock time (epoch ms) of the first ticked set; the workout clock starts here. */
+    val startedAt: Long? = null,
+    /** Wall-clock time (epoch ms) when Finish was pressed. */
+    val finishedAt: Long? = null,
 )
 
 @Serializable
@@ -249,6 +255,18 @@ data class Book(
     val addedOn: String,
     val lastOpened: String? = null,
     val finished: Boolean = false,
+    val bookmarks: List<Bookmark> = emptyList(),
+)
+
+@Serializable
+data class Bookmark(
+    /** PDF: page index. EPUB: chapter index. */
+    val position: Int,
+    /** EPUB only: scroll fraction inside the chapter. */
+    val offset: Float = 0f,
+    /** What the list shows, e.g. "Page 12" or "Chapter 3 · 40%". */
+    val label: String,
+    val createdOn: String,
 )
 
 @Serializable
@@ -263,4 +281,6 @@ data class ReadingData(
     val paper: PaperTheme = PaperTheme.LIGHT,
     /** EPUB text size, 1.0 = default. */
     val fontScale: Float = 1f,
+    /** Reader screen brightness 0..1; below 0.1 the page is also dimmed. Negative = follow the system. */
+    val brightness: Float = -1f,
 )

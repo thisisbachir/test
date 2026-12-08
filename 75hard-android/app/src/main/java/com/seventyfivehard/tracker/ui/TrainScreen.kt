@@ -9,7 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,22 +18,37 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.seventyfivehard.tracker.data.AppData
 import com.seventyfivehard.tracker.data.SetLog
+import com.seventyfivehard.tracker.data.WorkoutSession
 import com.seventyfivehard.tracker.domain.Life
 import com.seventyfivehard.tracker.domain.Training
 import com.seventyfivehard.tracker.program.Exercise
 import com.seventyfivehard.tracker.program.PlanDay
 import com.seventyfivehard.tracker.program.Program
 import com.seventyfivehard.tracker.program.RepUnit
+import com.seventyfivehard.tracker.program.SessionDay
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 fun setText(set: SetLog, exercise: Exercise?): String {
     val reps = set.reps?.let { "$it${if (exercise?.unit == RepUnit.SECONDS) " s" else ""}" } ?: "–"
     return if (set.kg != null) "${Training.formatKg(set.kg)} kg × $reps" else reps
 }
 
+fun formatVolume(kg: Double): String = when {
+    kg >= 10_000 -> "%.1f t".format(kg / 1000)
+    else -> "%,d kg".format(kg.roundToInt())
+}
+
+fun formatMinutes(min: Int?): String = when {
+    min == null -> "–"
+    min >= 60 -> "${min / 60} h ${min % 60} min"
+    else -> "$min min"
+}
+
 @Composable
 fun TrainScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: Modifier = Modifier) {
     val nav = LocalNav.current
+    val t = data.training
     TabPage(
         "Train",
         modifier,
@@ -48,31 +63,258 @@ fun TrainScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
         SectionLabel("Today")
         UpNextCard(vm, data, today)
 
-        SectionLabel("Guided routines")
-        Panel(padding = 8.dp) {
-            ListRow("Posture routine", subtitle = "8 moves, about 10 minutes, with hold timers", icon = Icons.Filled.SelfImprovement,
-                tint = MaterialTheme.tones.calm, onClick = { nav.push(Routes.posture(today)) })
-            RowDivider()
-            val dose = Training.pelvicDose(Training.week(data.training, today))
-            ListRow("Pelvic floor timer", subtitle = "${dose.slowHolds} × ${dose.holdSec} s holds · ${dose.position.lowercase()}",
-                icon = Icons.Filled.Timer, tint = MaterialTheme.tones.info, onClick = { nav.push(Routes.pelvic(today)) })
+        // This week at a glance
+        val monday = Life.weekStart(today)
+        val week = remember(t.sessions, monday) { Training.finishedSessions(t, monday, monday.plusDays(6)) }
+        SectionLabel("This week")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile("${week.size}/4", "workouts", Modifier.weight(1f))
+            StatTile(formatVolume(week.sumOf { Training.volume(it) }), "lifted", Modifier.weight(1f))
+            StatTile("${week.sumOf { Training.doneSetCount(it) }}", "sets", Modifier.weight(1f))
         }
 
-        Program.sessions.values.forEach { session ->
-            SectionLabel("${session.day.title} · ${session.day.focus}")
+        SectionLabel("Routines")
+        val todayDay = Training.gymDay(today)
+        SessionDay.entries.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { day -> RoutineCard(data, day, isToday = day == todayDay, modifier = Modifier.weight(1f)) }
+            }
+        }
+
+        SectionLabel("Guided")
+        Panel(padding = 8.dp) {
+            val key = today.toString()
+            ListRow("Posture routine", subtitle = "8 moves · about 10 min · hold timers", icon = Icons.Filled.SelfImprovement,
+                tint = MaterialTheme.tones.calm, onClick = { nav.push(Routes.posture(today)) },
+                trailing = { if (key in t.posture) CheckDot(true) else Chevron() }, modifier = Modifier.padding(horizontal = 8.dp))
+            RowDivider(inset = 62.dp)
+            val sets = Training.pelvicSets(t, today)
+            ListRow("Pelvic floor", subtitle = "$sets of ${Program.PELVIC_SETS_TARGET} sets today · plus practices from the book",
+                icon = Icons.Filled.Timer, tint = MaterialTheme.tones.info, onClick = { nav.push(Routes.pelvic(today)) },
+                trailing = { if (sets >= Program.PELVIC_SETS_TARGET) CheckDot(true) else Chevron() }, modifier = Modifier.padding(horizontal = 8.dp))
+        }
+
+        val history = remember(t.sessions) { t.sessions.filter { it.finished }.sortedWith(compareByDescending<WorkoutSession> { it.date }.thenByDescending { it.id }) }
+        SectionLabel("History")
+        if (history.isEmpty()) {
+            Panel {
+                Text("Finished workouts show up here, with time, weight lifted and new records.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
             Panel(padding = 8.dp) {
-                session.exercises.forEachIndexed { i, ex ->
-                    val history = Training.exerciseHistory(data.training, ex.id)
-                    val best = history.maxWithOrNull(compareBy({ it.best.kg ?: Double.NEGATIVE_INFINITY }, { it.best.reps ?: 0 }))
+                history.take(8).forEachIndexed { i, s ->
+                    HistoryRow(data, s) { nav.push(Routes.summary(s.id)) }
+                    if (i < minOf(history.size, 8) - 1) RowDivider(inset = 62.dp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoutineCard(data: AppData, day: SessionDay, isToday: Boolean, modifier: Modifier) {
+    val nav = LocalNav.current
+    val program = Program.sessions.getValue(day)
+    val last = data.training.sessions.filter { it.finished && it.day == day.name }.maxByOrNull { it.date }
+    Panel(modifier, onClick = { nav.push(Routes.routine(day)) }, padding = 14.dp, highlight = if (isToday) MaterialTheme.colorScheme.primary else null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(day.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            if (isToday) Badge("Today")
+        }
+        Text(day.focus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Spacer(Modifier.height(8.dp))
+        Text("${program.exercises.size} exercises", style = MaterialTheme.typography.labelLarge)
+        Text(
+            last?.let { "Last: " + LocalDate.parse(it.date).format(shortDay) } ?: "Not done yet",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun HistoryRow(data: AppData, s: WorkoutSession, onClick: () -> Unit) {
+    val day = SessionDay.valueOf(s.day)
+    val records = remember(data.training.sessions, s.id) { Training.records(data.training, s).size }
+    ListRow(
+        day.title,
+        subtitle = listOfNotNull(
+            LocalDate.parse(s.date).format(shortDay),
+            Training.minutes(s, 0)?.let { formatMinutes(it) },
+            formatVolume(Training.volume(s)),
+        ).joinToString(" · "),
+        icon = Icons.Filled.FitnessCenter,
+        tint = MaterialTheme.colorScheme.primary,
+        onClick = onClick,
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (records > 0) Badge("$records PR", MaterialTheme.tones.warningText)
+                Chevron()
+            }
+        },
+        modifier = Modifier.padding(horizontal = 8.dp),
+    )
+}
+
+/** A routine before you start it: every exercise with its target and your last numbers. */
+@Composable
+fun RoutineScreen(vm: TrackerViewModel, data: AppData, day: SessionDay, today: LocalDate, modifier: Modifier = Modifier) {
+    val nav = LocalNav.current
+    val program = Program.sessions.getValue(day)
+    val todaySession = data.training.sessions.lastOrNull { it.date == today.toString() && it.day == day.name }
+    val plannedToday = Training.gymDay(today)
+    DetailScreen(
+        day.title,
+        modifier,
+        subtitle = "${day.focus} · ${program.exercises.size} exercises · about 60 min",
+        bottomBar = {
+            Surface(color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    if (todaySession == null && plannedToday != null && plannedToday != day) {
+                        Text("Today's plan is ${plannedToday.title}. Starting this instead swaps the order for the week.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                    when {
+                        todaySession?.finished == true -> BigButton("View today's workout", { nav.push(Routes.summary(todaySession.id)) }, icon = Icons.Filled.CheckCircle)
+                        todaySession != null -> BigButton("Continue workout", { nav.push(Routes.session(todaySession.id)) }, icon = Icons.Filled.PlayArrow)
+                        else -> BigButton("Start ${day.title} now", { nav.push(Routes.session(vm.openSession(today, day))) }, icon = Icons.Filled.PlayArrow)
+                    }
+                }
+            }
+        },
+    ) {
+        SectionLabel("Main lifts")
+        Panel(padding = 8.dp) {
+            program.exercises.forEachIndexed { i, ex ->
+                val best = remember(data.training.sessions, ex.id) { Training.exerciseHistory(data.training, ex.id).lastOrNull() }
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { nav.push(Routes.exercise(ex.id)) }.padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+                        Text("${i + 1}", style = MaterialTheme.typography.labelLarge)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(ex.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        Text(
+                            ex.targetLabel + (if (ex.supersetWithNext) " · superset with next" else "") +
+                                (best?.let { " · last ${setText(it.best, ex)}" } ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Chevron()
+                }
+                if (i < program.exercises.lastIndex) RowDivider(inset = 52.dp)
+            }
+        }
+        SectionLabel("Abs finisher")
+        Panel(padding = 8.dp) {
+            listOf("A" to program.abs.a, "B" to program.abs.b).forEach { (letter, e) ->
+                ListRow("$letter · ${e.name}", subtitle = "${program.abs.rounds} rounds · ${e.targetLabel.substringAfter("x ")}",
+                    onClick = { nav.push(Routes.exercise(e.id)) }, modifier = Modifier.padding(horizontal = 8.dp))
+            }
+        }
+        Text("Before: 10 min posture warm-up. After: one pelvic floor set.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** After Finish: time, weight lifted, new records and a note. */
+@Composable
+fun WorkoutSummaryScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier: Modifier = Modifier) {
+    val nav = LocalNav.current
+    val s = data.training.sessions.firstOrNull { it.id == sessionId }
+    if (s == null) {
+        LaunchedEffect(Unit) { nav.pop() }
+        return
+    }
+    val day = SessionDay.valueOf(s.day)
+    val records = remember(data.training.sessions, s.id) { Training.records(data.training, s) }
+    var note by remember(s.id) { mutableStateOf(s.note) }
+    DetailScreen(
+        "Workout summary",
+        modifier,
+        subtitle = "${day.title} · ${LocalDate.parse(s.date).format(shortDay)}",
+        bottomBar = {
+            Surface(color = MaterialTheme.colorScheme.background) {
+                BigButton("Done", { nav.pop() }, Modifier.fillMaxWidth().padding(16.dp))
+            }
+        },
+    ) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            IconBubble(if (records.isNotEmpty()) Icons.Filled.EmojiEvents else Icons.Filled.CheckCircle,
+                if (records.isNotEmpty()) MaterialTheme.tones.warning else MaterialTheme.tones.success, size = 72.dp)
+            Spacer(Modifier.height(10.dp))
+            Text(if (s.finished) "Workout complete" else "Workout in progress", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                when (records.size) {
+                    0 -> "Week ${s.week} of ${Program.WEEKS}${if (s.deload) " · deload" else ""}"
+                    1 -> "1 new personal record"
+                    else -> "${records.size} new personal records"
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile(formatMinutes(Training.minutes(s, System.currentTimeMillis())), "duration", Modifier.weight(1f))
+            StatTile(formatVolume(Training.volume(s)), "lifted", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile("${Training.doneSetCount(s)}", "sets done", Modifier.weight(1f))
+            StatTile("${records.size}", "records", Modifier.weight(1f), accent = if (records.isNotEmpty()) MaterialTheme.tones.warningText else MaterialTheme.colorScheme.onSurface)
+        }
+
+        if (records.isNotEmpty()) {
+            SectionLabel("New records")
+            Panel(padding = 8.dp) {
+                records.forEach { r ->
+                    val ex = Program.exercise(r.exerciseId)
                     ListRow(
-                        ex.name,
-                        subtitle = best?.let { "Best ${setText(it.best, ex)} · ${ex.targetLabel}" } ?: ex.targetLabel,
-                        onClick = { nav.push(Routes.exercise(ex.id)) },
-                        trailing = { Chevron() },
+                        ex?.name ?: r.exerciseId,
+                        subtitle = "${setText(r.best, ex)}" + (r.previous?.let { " · was ${setText(it, ex)}" } ?: ""),
+                        icon = Icons.Filled.EmojiEvents,
+                        tint = MaterialTheme.tones.warning,
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )
-                    if (i < session.exercises.lastIndex) RowDivider(inset = 8.dp)
                 }
+            }
+        }
+
+        SectionLabel("Exercises")
+        Panel(padding = 8.dp) {
+            s.exercises.forEach { log ->
+                val ex = Program.exercise(log.exerciseId)
+                val done = Training.doneSets(log)
+                Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(ex?.name ?: log.exerciseId, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            if (done.isEmpty()) "Skipped" else done.joinToString("   ") { setText(it, ex) },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (done.isEmpty()) MaterialTheme.tones.danger else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text("${done.size}/${log.sets.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
+        SectionLabel("Notes")
+        OutlinedTextField(
+            value = note,
+            onValueChange = { v -> note = v; vm.updateSession(s.id) { it.copy(note = v) } },
+            placeholder = { Text("How did it feel? Sleep, energy, anything that hurt") },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 2,
+        )
+        if (s.finished) {
+            TextButton(onClick = { vm.reopenSession(s.id); nav.pop(); nav.push(Routes.session(s.id)) }, modifier = Modifier.padding(top = 8.dp)) {
+                Icon(Icons.Filled.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Edit the logged sets")
             }
         }
     }
@@ -104,7 +346,11 @@ private fun WeekStrip(vm: TrackerViewModel, data: AppData, today: LocalDate) {
                     .background(if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer)
                     .border(1.dp, if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.tones.cardBorder, MaterialTheme.shapes.medium)
                     .clickable(enabled = past) {
-                        if (plan is PlanDay.Gym) nav.push(Routes.session(vm.openSession(date, plan.day))) else nav.push(Routes.posture(date))
+                        when {
+                            session?.finished == true -> nav.push(Routes.summary(session.id))
+                            plan is PlanDay.Gym -> nav.push(Routes.session(vm.openSession(date, plan.day)))
+                            else -> nav.push(Routes.posture(date))
+                        }
                     }
                     .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

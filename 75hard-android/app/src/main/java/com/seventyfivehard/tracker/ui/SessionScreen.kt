@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -61,9 +63,26 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
     val program = Program.sessions.getValue(day)
     val date = LocalDate.parse(session.date)
     var confirmDiscard by remember { mutableStateOf(false) }
-    val doneSets = session.exercises.sumOf { l -> l.sets.count { it.done } }
-    val allSets = session.exercises.sumOf { it.sets.size }
+    var confirmFinish by remember { mutableStateOf(false) }
+    val doneSets = Training.doneSetCount(session)
+    val allSets = Training.totalSetCount(session)
+    val current = Training.currentExercise(session)
+    val scroll = rememberScrollState()
+    val positions = remember { mutableStateMapOf<String, Int>() }
     KeepScreenOn()
+    // Open on the exercise you're up to, not the top of the list.
+    var scrolled by rememberSaveable(sessionId) { mutableStateOf(false) }
+    val currentY = current?.let { positions[it] }
+    LaunchedEffect(currentY) {
+        val y = currentY ?: return@LaunchedEffect
+        if (!scrolled && current != program.exercises.first().id) scroll.animateScrollTo((y - 24).coerceAtLeast(0))
+        scrolled = true
+    }
+    fun finish() {
+        vm.finishSession(session.id)
+        nav.pop()
+        nav.push(Routes.summary(session.id))
+    }
 
     Column(modifier.fillMaxSize()) {
         DetailHeader(
@@ -75,12 +94,8 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
                 }
             },
         )
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            Bar(if (allSets == 0) 0f else doneSets.toFloat() / allSets, color = MaterialTheme.tones.success, height = 6.dp)
-            Text("$doneSets of $allSets sets", style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        WorkoutStats(session, doneSets, allSets)
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp)) {
             if (session.deload) InfoBanner(Icons.Filled.Info, "Deload week: about 60% of the weight and half the sets. The grey numbers are already scaled.", MaterialTheme.tones.warningText)
             if (date.minusDays(1).toString() in data.training.football && day.name.startsWith("LOWER")) {
                 InfoBanner(Icons.Filled.SportsSoccer, "Football yesterday: remove one set from each leg exercise.", MaterialTheme.tones.infoText)
@@ -102,7 +117,10 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
             program.exercises.forEachIndexed { index, ex ->
                 val log = session.exercises.firstOrNull { it.exerciseId == ex.id } ?: return@forEachIndexed
                 val next = program.exercises.getOrNull(index + 1)
-                ExerciseBlock(vm, data, session, ex, log, nextName = if (ex.supersetWithNext) next?.name else null)
+                Box(Modifier.onGloballyPositioned { positions[ex.id] = it.positionInParent().y.toInt() }) {
+                    ExerciseBlock(vm, data, session, ex, log, nextName = if (ex.supersetWithNext) next?.name else null,
+                        number = index + 1, of = program.exercises.size, isCurrent = !session.finished && ex.id == current)
+                }
             }
 
             StepHeader(3, "Abs finisher")
@@ -129,19 +147,30 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
                         Spacer(Modifier.width(12.dp))
                         Text("Workout finished", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer)
-                        TextButton(onClick = { vm.updateSession(session.id) { it.copy(finished = false) } }) { Text("Reopen") }
+                        TextButton(onClick = { nav.push(Routes.summary(session.id)) }) { Text("Summary") }
                     }
                 }
             } else {
-                BigButton("Finish workout", {
-                    vm.updateSession(session.id) { it.copy(finished = true) }
-                    vm.skipRest()
-                    nav.pop()
-                }, icon = Icons.Filled.Flag)
+                BigButton("Finish workout", { if (doneSets < allSets) confirmFinish = true else finish() }, icon = Icons.Filled.Flag,
+                    enabled = doneSets > 0)
+                if (doneSets == 0) {
+                    Text("Tick at least one set to finish.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                }
             }
             Spacer(Modifier.height(24.dp))
         }
         RestBar(vm)
+    }
+
+    if (confirmFinish) {
+        AlertDialog(
+            onDismissRequest = { confirmFinish = false },
+            title = { Text("Finish the workout?") },
+            text = { Text("${allSets - doneSets} of $allSets sets aren't ticked. They'll be saved as skipped.") },
+            confirmButton = { TextButton(onClick = { confirmFinish = false; finish() }) { Text("Finish") } },
+            dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text("Keep going") } },
+        )
     }
 
     if (confirmDiscard) {
@@ -152,6 +181,37 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
             confirmButton = { TextButton(onClick = { confirmDiscard = false; vm.deleteSession(session.id); nav.pop() }) { Text("Discard") } },
             dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep") } },
         )
+    }
+}
+
+/** Time, weight lifted and sets: the numbers that tell you how the workout is going. */
+@Composable
+private fun WorkoutStats(session: WorkoutSession, doneSets: Int, allSets: Int) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(session.startedAt, session.finishedAt) {
+        while (session.startedAt != null && session.finishedAt == null) {
+            now = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    val elapsed = session.startedAt?.let { ((session.finishedAt ?: now) - it).coerceAtLeast(0) / 1000 }
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            Stat(elapsed?.let { if (it >= 3600) "%d:%02d:%02d".format(it / 3600, it / 60 % 60, it % 60) else "%d:%02d".format(it / 60, it % 60) } ?: "0:00",
+                "Duration", Modifier.weight(1f))
+            Stat(formatVolume(Training.volume(session)), "Lifted", Modifier.weight(1f))
+            Stat("$doneSets/$allSets", "Sets", Modifier.weight(1f))
+        }
+        Bar(if (allSets == 0) 0f else doneSets.toFloat() / allSets, color = MaterialTheme.tones.success, height = 4.dp)
+        Spacer(Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun Stat(value: String, label: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
     }
 }
 
@@ -184,14 +244,29 @@ fun InfoBanner(icon: androidx.compose.ui.graphics.vector.ImageVector, text: Stri
 }
 
 @Composable
-private fun ExerciseBlock(vm: TrackerViewModel, data: AppData, session: WorkoutSession, ex: Exercise, log: ExerciseLog, nextName: String?) {
+private fun ExerciseBlock(
+    vm: TrackerViewModel,
+    data: AppData,
+    session: WorkoutSession,
+    ex: Exercise,
+    log: ExerciseLog,
+    nextName: String?,
+    number: Int,
+    of: Int,
+    isCurrent: Boolean,
+) {
     val nav = LocalNav.current
     val placeholders = remember(data.training.sessions.size, session.id, log.sets.size) { Training.placeholders(data.training, ex, session) }
     val hint = remember(data.training.sessions.size, session.id) { if (session.deload) null else Training.hint(data.training, ex, session) }
     val allDone = log.sets.isNotEmpty() && log.sets.all { it.done }
-    Panel(padding = 14.dp) {
+    Panel(padding = 14.dp, highlight = if (isCurrent) MaterialTheme.colorScheme.primary else null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable { nav.push(Routes.exercise(ex.id)) }) {
+                Text(
+                    if (isCurrent) "Now · exercise $number of $of" else "Exercise $number of $of",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(ex.name, style = MaterialTheme.typography.titleMedium)
                 Text(
                     ex.targetLabel + when {

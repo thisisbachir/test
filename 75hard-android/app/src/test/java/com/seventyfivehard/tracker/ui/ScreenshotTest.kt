@@ -44,6 +44,8 @@ class ScreenshotTest {
     private fun shot(name: String, dark: Boolean, content: @Composable (TrackerViewModel, AppData) -> Unit) {
         val vm = TrackerViewModel(ApplicationProvider.getApplicationContext<Application>())
         vm.update { SampleData.build(today) }
+        // Live clocks (workout timer) tick forever; drive time by hand so waitForIdle can settle.
+        compose.mainClock.autoAdvance = false
         compose.setContent {
             TrackerTheme(dark = dark) {
                 val data by vm.data.collectAsState()
@@ -81,6 +83,12 @@ class ScreenshotTest {
     @Test fun retentionLight() = route("10_retention", { Routes.RETENTION }, false)
     @Test fun postureLight() = route("11_posture", { Routes.posture(today) }, false)
     @Test fun reviewLight() = route("12_review", { Routes.review(today.minusDays(2)) }, false)
+    @Test fun summaryLight() = route("13_summary", { d -> Routes.summary(d.training.sessions.last { it.finished }.id) }, false)
+    @Test fun summaryDark() = route("13_summary", { d -> Routes.summary(d.training.sessions.last { it.finished }.id) }, true)
+    @Test fun routineLight() = route("14_routine", { Routes.routine(com.seventyfivehard.tracker.program.SessionDay.UPPER_B) }, false)
+    @Test fun practiceLight() = route("15_practice", { Routes.practice("cool_draw", today) }, false)
+    @Test fun controlLight() = route("16_control", { Routes.practice("control_practice", today) }, false)
+    @Test fun pelvicDark() = route("07_pelvic", { Routes.pelvic(today) }, true)
 }
 
 /** Two weeks into the program with some history, used for screenshots. */
@@ -108,7 +116,13 @@ object SampleData {
                     else SetLog(kg = base, reps = ex.repsMin + (week - 1) + (if (i == 0) 1 else 0), done = true)
                 })
             }
-            s.copy(exercises = logs, finished = !isToday, absRounds = if (isToday) 1 else 3)
+            val startedAt = date.atTime(18, 5).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            s.copy(
+                exercises = logs, finished = !isToday, absRounds = if (isToday) 1 else 3,
+                startedAt = if (isToday) System.currentTimeMillis() - 23 * 60_000L else startedAt,
+                finishedAt = if (isToday) null else startedAt + (52 + offset % 9) * 60_000L,
+                note = if (offset == 9) "Felt strong. Left knee a bit stiff on the split squats." else "",
+            )
         }
         val days = (0..9).map { today.minusDays(it.toLong()).toString() }
         return AppData(
@@ -119,6 +133,7 @@ object SampleData {
                 posture = setOf("2026-12-08", "2026-12-10", "2026-12-12", "2026-12-15"),
                 pelvic = days.associateWith { if (it == today.toString()) 1 else 2 },
                 football = setOf("2026-12-10", "2026-12-12"),
+                practices = mapOf(today.toString() to setOf("belly_breathing", "pc_pullups")),
             ),
             retention = com.seventyfivehard.tracker.data.RetentionData(
                 daily = days.take(8).mapIndexed { i, d -> d to RetentionDay(urge = listOf(2, 3, 2, 4, 1, 2, 3, 2)[i]) }.toMap(),
@@ -128,7 +143,8 @@ object SampleData {
             reading = ReadingData(
                 books = listOf(
                     Book(1, "Atomic Habits", "James Clear", BookFormat.EPUB, "1", pages = 214, position = 6, offset = 0.4f,
-                        chapterChars = List(20) { 16000 }, chapters = List(20) { "c$it.xhtml" }, addedOn = "2026-12-01", lastOpened = "2026-12-15"),
+                        chapterChars = List(20) { 16000 }, chapters = List(20) { "c$it.xhtml" }, addedOn = "2026-12-01", lastOpened = "2026-12-15",
+                        bookmarks = listOf(com.seventyfivehard.tracker.data.Bookmark(3, 0.2f, "The 1% rule · 18%", "2026-12-10"))),
                     Book(2, "Deep Work", "Cal Newport", BookFormat.PDF, "2.pdf", pages = 296, position = 41, addedOn = "2026-11-20", lastOpened = "2026-12-02"),
                     Book(3, "The Lean Startup", "Eric Ries", BookFormat.EPUB, "3", pages = 260, finished = true, addedOn = "2026-10-01",
                         chapterChars = List(10) { 39000 }, chapters = List(10) { "c$it.xhtml" }),

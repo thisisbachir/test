@@ -6,7 +6,9 @@ import com.seventyfivehard.tracker.data.TrainingData
 import com.seventyfivehard.tracker.data.WorkoutSession
 import com.seventyfivehard.tracker.program.FigureKind
 import com.seventyfivehard.tracker.program.Media
+import com.seventyfivehard.tracker.program.Cue
 import com.seventyfivehard.tracker.program.PlanDay
+import com.seventyfivehard.tracker.program.Practices
 import com.seventyfivehard.tracker.program.Program
 import com.seventyfivehard.tracker.program.SessionDay
 import com.seventyfivehard.tracker.program.mediaMap
@@ -121,5 +123,60 @@ class TrainingTest {
         val missing = ids.filter { it !in mediaMap }
         assertTrue("No media for $missing", missing.isEmpty())
         assertEquals(Media.Figure(FigureKind.DEAD_HANG), mediaMap["dead_hang"])
+    }
+
+    private fun benchSession(id: Long, date: String, vararg sets: Pair<Double, Int>) = WorkoutSession(
+        id = id, date = date, day = SessionDay.UPPER_A.name, week = 1,
+        exercises = listOf(
+            ExerciseLog("bench_press", sets.map { (kg, reps) -> SetLog(kg, reps, done = true) } + SetLog()),
+            ExerciseLog("dead_hang", listOf(SetLog(null, 40, done = true))),
+        ),
+    )
+
+    @Test fun workoutStats() {
+        val s = benchSession(1, "2026-12-07", 60.0 to 8, 60.0 to 7)
+        assertEquals(60.0 * 15, Training.volume(s), 0.001)
+        assertEquals(3, Training.doneSetCount(s))
+        assertEquals(4, Training.totalSetCount(s))
+        assertEquals("bench_press", Training.currentExercise(s))
+        assertEquals(76.0, Training.e1rm(SetLog(60.0, 8))!!, 0.001)
+        assertEquals(100.0, Training.e1rm(SetLog(100.0, 1))!!, 0.001)
+        assertNull(Training.e1rm(SetLog(-20.0, 8)))
+        assertNull(Training.minutes(s, 0))
+        val timed = s.copy(startedAt = 1_000_000, finishedAt = 1_000_000 + 47 * 60_000L + 30_000)
+        assertEquals(47, Training.minutes(timed, 0))
+    }
+
+    @Test fun recordsCompareWithEarlierSessionsOnly() {
+        val first = benchSession(1, "2026-12-07", 60.0 to 8)
+        val second = benchSession(2, "2026-12-14", 62.5 to 6)
+        val third = benchSession(3, "2026-12-21", 60.0 to 8)
+        val t2 = TrainingData(sessions = listOf(first, second, third))
+        assertTrue(Training.records(t2, first).isEmpty()) // nothing earlier to beat
+        val r = Training.records(t2, second).single()
+        assertEquals("bench_press", r.exerciseId)
+        assertEquals(62.5, r.best.kg!!, 0.0)
+        assertEquals(60.0, r.previous!!.kg!!, 0.0)
+        assertTrue(Training.records(t2, third).isEmpty())
+    }
+
+    @Test fun pelvicSetPhasesFollowTheDose() {
+        val dose = Training.pelvicDose(1)
+        val phases = Practices.pelvicSet(dose)
+        assertEquals(Cue.READY, phases.first().cue)
+        assertEquals(dose.slowHolds, phases.count { it.section == "Slow holds" && it.cue == Cue.SQUEEZE })
+        assertEquals(dose.quickFlicks, phases.count { it.section == "Quick flicks" && it.cue == Cue.SQUEEZE })
+        assertEquals(dose.reverseKegels, phases.count { it.cue == Cue.LET_GO })
+        assertTrue(phases.all { it.hint.isNotBlank() && it.seconds > 0 })
+    }
+
+    @Test fun bookPracticesHaveTimersAndBuildUp() {
+        assertEquals(9, Practices.pcReps(1))
+        assertEquals(18, Practices.pcReps(5))
+        assertEquals(36, Practices.pcReps(12))
+        val pc = Practices.byId("pc_pullups")!!.phases(12)
+        assertEquals(36, pc.count { it.cue == Cue.SQUEEZE })
+        assertTrue(Practices.byId("control_practice")!!.phases(1).isEmpty())
+        assertEquals(Practices.book.size, Practices.book.map { it.id }.toSet().size)
     }
 }

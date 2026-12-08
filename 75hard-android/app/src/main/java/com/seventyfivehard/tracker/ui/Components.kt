@@ -280,6 +280,8 @@ fun Panel(
     onClick: (() -> Unit)? = null,
     color: Color = MaterialTheme.colorScheme.surfaceContainer,
     padding: Dp = 16.dp,
+    /** Outline colour to mark the card as the current one. */
+    highlight: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -288,7 +290,11 @@ fun Panel(
             .padding(bottom = 12.dp)
             .clip(MaterialTheme.shapes.large)
             .background(color)
-            .border(1.dp, if (color == MaterialTheme.colorScheme.surfaceContainer) MaterialTheme.tones.cardBorder else Color.Transparent, MaterialTheme.shapes.large)
+            .border(
+                if (highlight != null) 2.dp else 1.dp,
+                highlight ?: if (color == MaterialTheme.colorScheme.surfaceContainer) MaterialTheme.tones.cardBorder else Color.Transparent,
+                MaterialTheme.shapes.large,
+            )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(padding),
         content = content,

@@ -1,6 +1,14 @@
 package com.seventyfivehard.tracker.ui
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.view.WindowManager
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.seventyfivehard.tracker.data.Bookmark
+import kotlin.math.abs
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
@@ -107,7 +115,8 @@ fun ReaderScreen(vm: TrackerViewModel, data: AppData, bookId: Long, today: Local
     val paper = paperOf(reading.paper)
     var chrome by rememberSaveable { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
-    var showToc by remember { mutableStateOf(false) }
+    var navSheet by remember { mutableStateOf<NavTab?>(null) }
+    var showBrightness by rememberSaveable { mutableStateOf(false) }
     val pagesToday = Life.readingPages(data, today)
     val goalAtOpen = remember { pagesToday >= reading.dailyGoal }
     KeepScreenOn()
@@ -118,11 +127,45 @@ fun ReaderScreen(vm: TrackerViewModel, data: AppData, bookId: Long, today: Local
     }
     val countPage: (Int) -> Unit = { n -> vm.addReadingPages(today, n, book.title) }
 
-    // EPUB chapter navigation lives here so the bottom bar and the table of contents can drive it.
+    // Brightness: the window's own brightness while the reader is open; below 10% the page is dimmed further.
+    var liveBrightness by remember { mutableStateOf<Float?>(null) }
+    val brightness = liveBrightness ?: reading.brightness
+    WindowBrightness(brightness)
+    val commitBrightness: (Float) -> Unit = { b -> vm.updateReading { it.copy(brightness = b) }; liveBrightness = null }
+
+    // EPUB chapter navigation lives here so the bottom bar, contents and bookmarks can drive it.
     var chapter by rememberSaveable(book.id) { mutableIntStateOf(book.position.coerceIn(0, (book.chapters.size - 1).coerceAtLeast(0))) }
     var chapterStart by rememberSaveable(book.id) { mutableFloatStateOf(book.offset) }
+    var epubSeek by remember { mutableStateOf<Float?>(null) }
     var pdfJump by remember { mutableStateOf<Int?>(null) }
     var pdfPage by rememberSaveable(book.id) { mutableIntStateOf(book.position) }
+
+    val here: Bookmark? = when (book.format) {
+        BookFormat.PDF -> book.bookmarks.firstOrNull { it.position == pdfPage }
+        BookFormat.EPUB -> book.bookmarks.firstOrNull { it.position == chapter && abs(it.offset - book.offset) < 0.04f }
+    }
+    fun toggleBookmark() {
+        if (here != null) {
+            vm.updateBook(book.id) { b -> b.copy(bookmarks = b.bookmarks - here) }
+            vm.showMessage("Bookmark removed")
+            return
+        }
+        val mark = when (book.format) {
+            BookFormat.PDF -> Bookmark(pdfPage, 0f, "Page ${pdfPage + 1}", today.toString())
+            BookFormat.EPUB -> {
+                val title = book.toc.lastOrNull { it.chapter <= chapter }?.title ?: "Section ${chapter + 1}"
+                Bookmark(chapter, book.offset, "$title · ${(Books.progress(book) * 100).roundToInt()}%", today.toString())
+            }
+        }
+        vm.updateBook(book.id) { b -> b.copy(bookmarks = (b.bookmarks + mark).sortedWith(compareBy({ it.position }, { it.offset }))) }
+        vm.showMessage("Bookmarked: ${mark.label}")
+    }
+    fun goTo(position: Int, offset: Float) {
+        when (book.format) {
+            BookFormat.PDF -> pdfJump = position
+            BookFormat.EPUB -> if (position == chapter) epubSeek = offset else { chapter = position; chapterStart = offset }
+        }
+    }
 
     Box(modifier.fillMaxSize().background(paper.background)) {
         when (book.format) {
@@ -144,6 +187,8 @@ fun ReaderScreen(vm: TrackerViewModel, data: AppData, bookId: Long, today: Local
                 folder = file,
                 chapter = chapter,
                 startOffset = chapterStart,
+                seekTo = epubSeek,
+                onSeeked = { epubSeek = null },
                 paper = paper,
                 fontScale = reading.fontScale,
                 onTap = { chrome = !chrome },
@@ -156,6 +201,24 @@ fun ReaderScreen(vm: TrackerViewModel, data: AppData, bookId: Long, today: Local
                 },
                 onCountPages = countPage,
             )
+        }
+
+        // Extra dimming below the screen's lowest brightness. Draws over the page; touches pass through.
+        if (brightness in 0f..DIM_BELOW) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = (DIM_BELOW - brightness) / DIM_BELOW * 0.6f)))
+        }
+
+        // Slide up and down along the left edge to change brightness, as in most e-readers.
+        BrightnessEdge(
+            value = brightness,
+            onChange = { liveBrightness = it },
+            onDone = { commitBrightness(it) },
+            modifier = Modifier.align(Alignment.CenterStart),
+        )
+
+        if (here != null && !chrome) {
+            Icon(Icons.Filled.Bookmark, "Bookmarked page", tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 20.dp).size(28.dp))
         }
 
         AnimatedVisibility(chrome, enter = fadeIn() + slideInVertically { -it }, exit = fadeOut() + slideOutVertically { -it },
@@ -172,10 +235,13 @@ fun ReaderScreen(vm: TrackerViewModel, data: AppData, bookId: Long, today: Local
                             color = if (met) MaterialTheme.tones.successText else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (book.format == BookFormat.EPUB && book.toc.isNotEmpty()) {
-                        IconButton(onClick = { showToc = true }) { Icon(Icons.AutoMirrored.Filled.List, "Contents") }
+                    IconButton(onClick = ::toggleBookmark) {
+                        Icon(
+                            if (here != null) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                            if (here != null) "Remove bookmark" else "Bookmark this page",
+                            tint = if (here != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
                     }
-                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.TextFields, "Reading settings") }
                 }
             }
         }
@@ -183,11 +249,15 @@ fun ReaderScreen(vm: TrackerViewModel, data: AppData, bookId: Long, today: Local
         AnimatedVisibility(chrome, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it },
             modifier = Modifier.align(Alignment.BottomCenter)) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 2.dp) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 4.dp)) {
                     when (book.format) {
                         BookFormat.PDF -> {
                             var slider by remember(pdfPage) { mutableFloatStateOf(pdfPage.toFloat()) }
-                            Text("Page ${slider.roundToInt() + 1} of ${book.pages}", style = MaterialTheme.typography.labelLarge)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Page ${slider.roundToInt() + 1} of ${book.pages}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                                Text("${((slider + 1) / book.pages.coerceAtLeast(1) * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             if (book.pages > 1) {
                                 Slider(
                                     value = slider,
@@ -198,30 +268,164 @@ fun ReaderScreen(vm: TrackerViewModel, data: AppData, bookId: Long, today: Local
                             }
                         }
                         BookFormat.EPUB -> {
-                            val title = book.toc.lastOrNull { it.chapter <= chapter }?.title
-                            Text(title ?: "Chapter ${chapter + 1}", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                "Section ${chapter + 1} of ${book.chapters.size} · ${(Books.progress(book) * 100).roundToInt()}% of the book",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { chapter -= 1; chapterStart = 0f }, enabled = chapter > 0, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Filled.ChevronLeft, null); Text("Previous")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { chapter -= 1; chapterStart = 0f }, enabled = chapter > 0) {
+                                    Icon(Icons.Filled.SkipPrevious, "Previous chapter")
                                 }
-                                OutlinedButton(onClick = { chapter += 1; chapterStart = 0f }, enabled = chapter < book.chapters.lastIndex, modifier = Modifier.weight(1f)) {
-                                    Text("Next"); Icon(Icons.Filled.ChevronRight, null)
+                                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    val title = book.toc.lastOrNull { it.chapter <= chapter }?.title
+                                    Text(title ?: "Chapter ${chapter + 1}", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        "${(Books.progress(book) * 100).roundToInt()}% · page ${Books.currentPage(book)} of ${book.pages}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                IconButton(onClick = { chapter += 1; chapterStart = 0f }, enabled = chapter < book.chapters.lastIndex) {
+                                    Icon(Icons.Filled.SkipNext, "Next chapter")
                                 }
                             }
+                            Bar(Books.progress(book), Modifier.padding(horizontal = 8.dp, vertical = 6.dp), height = 4.dp)
                         }
+                    }
+
+                    if (showBrightness) {
+                        BrightnessRow(
+                            value = brightness,
+                            onChange = { liveBrightness = it },
+                            onDone = { commitBrightness(it) },
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(top = 4.dp))
+                    Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceAround) {
+                        if (book.format == BookFormat.EPUB && book.toc.isNotEmpty()) {
+                            ToolButton(Icons.AutoMirrored.Filled.List, "Contents") { navSheet = NavTab.CONTENTS }
+                        }
+                        ToolButton(Icons.Filled.Bookmarks, "Bookmarks", badge = book.bookmarks.size) { navSheet = NavTab.BOOKMARKS }
+                        ToolButton(if (brightness < 0) Icons.Filled.BrightnessAuto else Icons.Filled.LightMode, "Brightness", selected = showBrightness) {
+                            showBrightness = !showBrightness
+                        }
+                        ToolButton(Icons.Filled.TextFields, "Display") { showSettings = true }
                     }
                 }
             }
         }
+
+        if (liveBrightness != null) {
+            BrightnessHud(brightness, Modifier.align(Alignment.Center))
+        }
     }
 
     if (showSettings) ReaderSettingsSheet(vm, book, reading.paper, reading.fontScale) { showSettings = false }
-    if (showToc) TocSheet(book, chapter, onPick = { c -> chapter = c; chapterStart = 0f; showToc = false }) { showToc = false }
+    navSheet?.let { tab ->
+        NavSheet(
+            book = book,
+            current = chapter,
+            initial = tab,
+            onPickChapter = { c -> chapter = c; chapterStart = 0f; navSheet = null },
+            onPickBookmark = { b -> goTo(b.position, b.offset); navSheet = null },
+            onDelete = { b -> vm.updateBook(book.id) { it.copy(bookmarks = it.bookmarks - b) } },
+            onDismiss = { navSheet = null },
+        )
+    }
+}
+
+private const val DIM_BELOW = 0.1f
+
+private enum class NavTab { CONTENTS, BOOKMARKS }
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** Sets this window's brightness while on screen and hands control back to the system when leaving. */
+@Composable
+private fun WindowBrightness(value: Float) {
+    val activity = LocalContext.current.findActivity() ?: return
+    LaunchedEffect(value) {
+        val window = activity.window
+        window.attributes = window.attributes.apply {
+            screenBrightness = if (value < 0) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else value.coerceIn(0.01f, 1f)
+        }
+    }
+    DisposableEffect(activity) {
+        onDispose {
+            val window = activity.window
+            window.attributes = window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+        }
+    }
+}
+
+/** A narrow strip on the left edge: drag up for brighter, down for dimmer. */
+@Composable
+private fun BrightnessEdge(value: Float, onChange: (Float) -> Unit, onDone: (Float) -> Unit, modifier: Modifier) {
+    val latest by rememberUpdatedState(value)
+    var dragging by remember { mutableFloatStateOf(-1f) }
+    Box(
+        modifier
+            .width(28.dp)
+            .fillMaxHeight(0.6f)
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = { dragging = if (latest < 0) 0.5f else latest },
+                    onDragEnd = { onDone(dragging); dragging = -1f },
+                    onDragCancel = { onDone(dragging); dragging = -1f },
+                    onVerticalDrag = { change, amount ->
+                        change.consume()
+                        dragging = (dragging - amount / (size.height * 0.9f)).coerceIn(0f, 1f)
+                        onChange(dragging)
+                    },
+                )
+            },
+    )
+}
+
+@Composable
+private fun BrightnessHud(value: Float, modifier: Modifier) {
+    Row(
+        modifier.clip(MaterialTheme.shapes.large).background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.LightMode, null, tint = Color.White)
+        Spacer(Modifier.width(10.dp))
+        Text(if (value < 0) "Auto" else "${(value * 100).roundToInt()}%", style = MaterialTheme.typography.titleLarge, color = Color.White)
+    }
+}
+
+@Composable
+private fun BrightnessRow(value: Float, onChange: (Float) -> Unit, onDone: (Float) -> Unit) {
+    var local by remember { mutableFloatStateOf(if (value < 0) 0.5f else value) }
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.BrightnessLow, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        Slider(
+            value = if (value < 0) local else value,
+            onValueChange = { local = it; onChange(it) },
+            onValueChangeFinished = { onDone(local) },
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+        )
+        Icon(Icons.Filled.BrightnessHigh, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        FilterChip(
+            selected = value < 0,
+            onClick = { if (value < 0) onDone(local) else onDone(-1f) },
+            label = { Text("Auto") },
+        )
+    }
+}
+
+@Composable
+private fun ToolButton(icon: ImageVector, label: String, selected: Boolean = false, badge: Int = 0, onClick: () -> Unit) {
+    val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).widthIn(min = 72.dp).padding(vertical = 6.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BadgedBox(badge = { if (badge > 0) androidx.compose.material3.Badge { Text("$badge") } }) { Icon(icon, null, tint = color) }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = color)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -269,27 +473,74 @@ private fun ReaderSettingsSheet(vm: TrackerViewModel, book: Book, theme: PaperTh
                 Text("Pinch with two fingers or double-tap to zoom.", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Spacer(Modifier.height(16.dp))
+            Text("Tip: slide up or down along the left edge of the page to change brightness.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TocSheet(book: Book, current: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+private fun NavSheet(
+    book: Book,
+    current: Int,
+    initial: NavTab,
+    onPickChapter: (Int) -> Unit,
+    onPickBookmark: (Bookmark) -> Unit,
+    onDelete: (Bookmark) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val tabs = if (book.format == BookFormat.EPUB && book.toc.isNotEmpty()) NavTab.entries else listOf(NavTab.BOOKMARKS)
+    var tab by remember { mutableStateOf(if (initial in tabs) initial else tabs.first()) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text("Contents", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-        LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            itemsIndexed(book.toc) { _, entry ->
-                val here = book.toc.lastOrNull { it.chapter <= current } == entry
-                Text(
-                    entry.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (here) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onPick(entry.chapter) }
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                )
+        if (tabs.size > 1) {
+            TabRow(selectedTabIndex = tabs.indexOf(tab), containerColor = Color.Transparent) {
+                tabs.forEach { t ->
+                    androidx.compose.material3.Tab(selected = t == tab, onClick = { tab = t }, text = {
+                        Text(if (t == NavTab.CONTENTS) "Contents" else "Bookmarks (${book.bookmarks.size})")
+                    })
+                }
+            }
+        } else {
+            Text("Bookmarks", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        }
+        when (tab) {
+            NavTab.CONTENTS -> LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                itemsIndexed(book.toc) { _, entry ->
+                    val isHere = book.toc.lastOrNull { it.chapter <= current } == entry
+                    Text(
+                        entry.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (isHere) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onPickChapter(entry.chapter) }
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                    )
+                }
+            }
+            NavTab.BOOKMARKS -> if (book.bookmarks.isEmpty()) {
+                EmptyState(Icons.Filled.BookmarkBorder, "No bookmarks yet",
+                    "Tap the bookmark icon at the top while reading to save your place.", Modifier.padding(bottom = 32.dp))
+            } else {
+                LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                    itemsIndexed(book.bookmarks) { _, b ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onPickBookmark(b) }.padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Filled.Bookmark, null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(b.label, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text("Added ${LocalDate.parse(b.createdOn).format(shortDay)}", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            IconButton(onClick = { onDelete(b) }) { Icon(Icons.Filled.DeleteOutline, "Delete bookmark") }
+                        }
+                    }
+                }
             }
         }
     }
@@ -532,6 +783,8 @@ private fun EpubReader(
     folder: File,
     chapter: Int,
     startOffset: Float,
+    seekTo: Float?,
+    onSeeked: () -> Unit,
     paper: Paper,
     fontScale: Float,
     onTap: () -> Unit,
@@ -648,6 +901,14 @@ private fun EpubReader(
         webView.setBackgroundColor(paper.background.toArgb())
         val path = book.chapters.getOrNull(chapter) ?: return@LaunchedEffect
         webView.loadUrl("https://$HOST/" + path.split('/').joinToString("/") { Uri.encode(it) })
+    }
+
+    // Jump inside the current chapter (bookmarks).
+    LaunchedEffect(seekTo) {
+        val f = seekTo ?: return@LaunchedEffect
+        restoreTo.floatValue = f
+        webView.evaluateJavascript("window.__bxmRestore && window.__bxmRestore($f)", null)
+        onSeeked()
     }
 
     AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())

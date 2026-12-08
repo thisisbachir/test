@@ -19,6 +19,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.seventyfivehard.tracker.MainActivity
 import com.seventyfivehard.tracker.R
+import com.seventyfivehard.tracker.program.Cue
 
 /** Vibration, beeps and the rest-timer notification. */
 object Feedback {
@@ -40,6 +41,20 @@ object Feedback {
     }
 
     fun tick(context: Context) = vibrate(context, longArrayOf(0, 60))
+
+    /** A different buzz for each kind of phase, so guided timers work with eyes closed. */
+    fun cue(context: Context, cue: Cue, seconds: Int) {
+        val quick = seconds <= 1
+        val pattern = when (cue) {
+            Cue.SQUEEZE, Cue.DRAW -> if (quick) longArrayOf(0, 35) else longArrayOf(0, 220)
+            Cue.RELAX -> if (quick) return else longArrayOf(0, 60, 90, 60)
+            Cue.LET_GO -> longArrayOf(0, 400)
+            Cue.INHALE -> longArrayOf(0, 90)
+            Cue.EXHALE -> longArrayOf(0, 50, 80, 50)
+            Cue.READY -> longArrayOf(0, 30)
+        }
+        vibrate(context, pattern)
+    }
 
     fun beep() {
         try {

@@ -132,10 +132,26 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateSet(sessionId: Long, exerciseId: String, index: Int, transform: (SetLog) -> SetLog) = updateSession(sessionId) { s ->
-        s.copy(exercises = s.exercises.map { log ->
+        val updated = s.copy(exercises = s.exercises.map { log ->
             if (log.exerciseId != exerciseId) log
             else log.copy(sets = log.sets.mapIndexed { i, set -> if (i == index) transform(set) else set })
         })
+        // The workout clock starts with the first ticked set.
+        if (updated.startedAt == null && Training.doneSetCount(updated) > 0) updated.copy(startedAt = System.currentTimeMillis()) else updated
+    }
+
+    fun finishSession(id: Long) {
+        updateSession(id) { it.copy(finished = true, finishedAt = System.currentTimeMillis()) }
+        skipRest()
+    }
+
+    fun reopenSession(id: Long) = updateSession(id) { it.copy(finished = false, finishedAt = null) }
+
+    fun setPractice(date: LocalDate, practiceId: String, done: Boolean) = repo.update { d ->
+        val key = date.toString()
+        val today = d.training.practices[key].orEmpty()
+        val next = if (done) today + practiceId else today - practiceId
+        d.copy(training = d.training.copy(practices = if (next.isEmpty()) d.training.practices - key else d.training.practices + (key to next)))
     }
 
     fun changeSetCount(sessionId: Long, exerciseId: String, delta: Int) = updateSession(sessionId) { s ->

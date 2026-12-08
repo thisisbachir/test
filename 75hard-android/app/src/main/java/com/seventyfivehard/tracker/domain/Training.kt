@@ -141,6 +141,46 @@ object Training {
     fun finishedSessions(t: TrainingData, from: LocalDate, to: LocalDate): List<WorkoutSession> =
         t.sessions.filter { s -> s.finished && LocalDate.parse(s.date).let { !it.isBefore(from) && !it.isAfter(to) } }
 
+    // ------------------------------------------------------------ workout stats
+
+    fun doneSetCount(s: WorkoutSession): Int = s.exercises.sumOf { l -> l.sets.count { it.done } }
+
+    fun totalSetCount(s: WorkoutSession): Int = s.exercises.sumOf { it.sets.size }
+
+    /** Kilograms moved: weight x reps over done sets with a positive weight. */
+    fun volume(s: WorkoutSession): Double = s.exercises.sumOf { l ->
+        doneSets(l).sumOf { set -> set.kg?.takeIf { it > 0 }?.let { it * (set.reps ?: 0) } ?: 0.0 }
+    }
+
+    /** Estimated one-rep max (Epley). Null for bodyweight or assisted sets. */
+    fun e1rm(set: SetLog): Double? {
+        val kg = set.kg ?: return null
+        val reps = set.reps ?: return null
+        if (kg <= 0 || reps <= 0) return null
+        return if (reps == 1) kg else kg * (1 + reps / 30.0)
+    }
+
+    /** Minutes from the first ticked set to Finish (or to [now] while the workout runs). */
+    fun minutes(s: WorkoutSession, now: Long): Int? {
+        val start = s.startedAt ?: return null
+        val end = s.finishedAt ?: now
+        return ((end - start).coerceAtLeast(0) / 60_000).toInt()
+    }
+
+    /** The exercise to do next: the first one in program order with a set left. */
+    fun currentExercise(s: WorkoutSession): String? =
+        s.exercises.firstOrNull { l -> l.sets.any { !it.done } }?.exerciseId
+
+    data class Record(val exerciseId: String, val best: SetLog, val previous: SetLog?)
+
+    /** Exercises whose best set in [s] beats every earlier session (first-ever sessions don't count). */
+    fun records(t: TrainingData, s: WorkoutSession): List<Record> = s.exercises.mapNotNull { log ->
+        val best = bestSet(log) ?: return@mapNotNull null
+        val earlier = history(t, log.exerciseId, s).mapNotNull { bestSet(it.second) }
+        val previous = earlier.maxWithOrNull(setOrder) ?: return@mapNotNull null
+        if (beats(best, previous)) Record(log.exerciseId, best, previous) else null
+    }
+
     fun pelvicSets(t: TrainingData, date: LocalDate): Int = t.pelvic[date.toString()] ?: 0
 
     fun formatKg(kg: Double): String =
