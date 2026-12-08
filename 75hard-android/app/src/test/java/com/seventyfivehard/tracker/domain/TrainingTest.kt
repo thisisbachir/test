@@ -179,4 +179,19 @@ class TrainingTest {
         assertTrue(Practices.byId("control_practice")!!.phases(1).isEmpty())
         assertEquals(Practices.book.size, Practices.book.map { it.id }.toSet().size)
     }
+
+    @Test fun aDayCanHoldAnotherWorkout() {
+        val tue = dec7.plusDays(1) // posture day in the split
+        assertEquals(PlanDay.FootballOrPosture, Training.plan(t, tue))
+        val value = Training.planValue(PlanDay.Gym(SessionDay.UPPER_A), tue)
+        assertEquals("UPPER_A", value)
+        val picked = t.copy(dayPlan = mapOf(tue.toString() to value!!))
+        assertEquals(SessionDay.UPPER_A, Training.gymDay(picked, tue))
+        assertEquals(SessionDay.UPPER_A, Training.gymDay(picked, dec7)) // other days untouched
+        // Picking the split's own plan stores nothing.
+        assertNull(Training.planValue(PlanDay.FootballOrPosture, tue))
+        assertEquals(PlanDay.RestOrWalk, Training.plan(t.copy(dayPlan = mapOf(dec7.toString() to Training.PLAN_REST)), dec7))
+        // Unknown values fall back to the split.
+        assertEquals(Training.plan(dec7), Training.plan(t.copy(dayPlan = mapOf(dec7.toString() to "LEGS_C")), dec7))
+    }
 }

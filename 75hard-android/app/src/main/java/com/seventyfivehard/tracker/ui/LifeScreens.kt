@@ -138,7 +138,7 @@ private fun ChainGrid(data: AppData, row: Life.ChainRow, today: LocalDate) {
     val color = when (row) {
         Life.ChainRow.HABITS -> Palette.Done
         Life.ChainRow.GYM -> Palette.Fire
-        Life.ChainRow.POSTURE -> Color(0xFF14A3B8)
+        Life.ChainRow.POSTURE -> Color(0xFF0EA5C6)
         Life.ChainRow.PELVIC -> Palette.Water
         Life.ChainRow.READING -> Palette.Reading
         Life.ChainRow.FOOTBALL -> Palette.Outdoor

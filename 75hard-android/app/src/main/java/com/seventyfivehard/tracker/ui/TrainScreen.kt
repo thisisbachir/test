@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -74,7 +75,7 @@ fun TrainScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
         }
 
         SectionLabel("Routines")
-        val todayDay = Training.gymDay(today)
+        val todayDay = Training.gymDay(t, today)
         SessionDay.entries.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { day -> RoutineCard(data, day, isToday = day == todayDay, modifier = Modifier.weight(1f)) }
@@ -122,7 +123,7 @@ private fun RoutineCard(data: AppData, day: SessionDay, isToday: Boolean, modifi
             Text(day.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (isToday) Badge("Today")
         }
-        Text(day.focus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(day.focus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
         Text("${program.exercises.size} exercises", style = MaterialTheme.typography.labelLarge)
         Text(
@@ -163,23 +164,26 @@ fun RoutineScreen(vm: TrackerViewModel, data: AppData, day: SessionDay, today: L
     val nav = LocalNav.current
     val program = Program.sessions.getValue(day)
     val todaySession = data.training.sessions.lastOrNull { it.date == today.toString() && it.day == day.name }
-    val plannedToday = Training.gymDay(today)
+    val plannedToday = Training.plan(data.training, today)
     DetailScreen(
         day.title,
         modifier,
         subtitle = "${day.focus} · ${program.exercises.size} exercises · about 60 min",
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.background) {
+            Surface(color = androidx.compose.ui.graphics.Color.Transparent) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    if (todaySession == null && plannedToday != null && plannedToday != day) {
-                        Text("Today's plan is ${plannedToday.title}. Starting this instead swaps the order for the week.",
+                    if (todaySession == null && plannedToday != PlanDay.Gym(day)) {
+                        Text("Today's plan is ${planLabel(plannedToday)}. Starting this makes ${day.title} today's workout; the rest of the week stays as planned.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 8.dp))
                     }
                     when {
                         todaySession?.finished == true -> BigButton("View today's workout", { nav.push(Routes.summary(todaySession.id)) }, icon = Icons.Filled.CheckCircle)
                         todaySession != null -> BigButton("Continue workout", { nav.push(Routes.session(todaySession.id)) }, icon = Icons.Filled.PlayArrow)
-                        else -> BigButton("Start ${day.title} now", { nav.push(Routes.session(vm.openSession(today, day))) }, icon = Icons.Filled.PlayArrow)
+                        else -> BigButton("Start ${day.title} now", {
+                            vm.setDayPlan(today, PlanDay.Gym(day))
+                            nav.push(Routes.session(vm.openSession(today, day)))
+                        }, icon = Icons.Filled.PlayArrow)
                     }
                 }
             }
@@ -240,7 +244,7 @@ fun WorkoutSummaryScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, m
         modifier,
         subtitle = "${day.title} · ${LocalDate.parse(s.date).format(shortDay)}",
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.background) {
+            Surface(color = androidx.compose.ui.graphics.Color.Transparent) {
                 BigButton("Done", { nav.pop() }, Modifier.fillMaxWidth().padding(16.dp))
             }
         },
@@ -329,7 +333,7 @@ private fun WeekStrip(vm: TrackerViewModel, data: AppData, today: LocalDate) {
         (0..6).forEach { i ->
             val date = monday.plusDays(i.toLong())
             val key = date.toString()
-            val plan = Training.plan(date)
+            val plan = Training.plan(data.training, date)
             val session = (plan as? PlanDay.Gym)?.let { p -> data.training.sessions.lastOrNull { it.date == key && it.day == p.day.name } }
             val done = session?.finished == true || (plan !is PlanDay.Gym && key in data.training.posture)
             val isToday = date == today
@@ -343,8 +347,10 @@ private fun WeekStrip(vm: TrackerViewModel, data: AppData, today: LocalDate) {
                 Modifier
                     .weight(1f)
                     .clip(MaterialTheme.shapes.medium)
-                    .background(if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer)
-                    .border(1.dp, if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.tones.cardBorder, MaterialTheme.shapes.medium)
+                    .then(
+                        if (isToday) Modifier.background(Brush.verticalGradient(Holo.deep))
+                        else Modifier.background(MaterialTheme.tones.glass).border(1.dp, MaterialTheme.tones.glassBorder, MaterialTheme.shapes.medium),
+                    )
                     .clickable(enabled = past) {
                         when {
                             session?.finished == true -> nav.push(Routes.summary(session.id))
@@ -355,8 +361,8 @@ private fun WeekStrip(vm: TrackerViewModel, data: AppData, today: LocalDate) {
                     .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val fg = if (isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                val dim = if (isToday) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                val fg = if (isToday) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface
+                val dim = if (isToday) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
                 Text(date.dayOfWeek.name.take(1), style = MaterialTheme.typography.labelMedium, color = dim)
                 Text("${date.dayOfMonth}", style = MaterialTheme.typography.titleMedium, color = fg)
                 Spacer(Modifier.height(4.dp))
@@ -451,3 +457,76 @@ fun ProgramScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifie
     }
 }
 
+
+
+fun planLabel(plan: PlanDay): String = when (plan) {
+    is PlanDay.Gym -> plan.day.title
+    PlanDay.FootballOrPosture -> "posture or football"
+    PlanDay.RestOrWalk -> "rest"
+}
+
+@Composable
+fun ChangeButton(onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Icon(Icons.Filled.SwapHoriz, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Change")
+    }
+}
+
+/** Choose what a day holds: any of the four routines, the posture routine, or rest. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PlanPickerSheet(data: AppData, date: LocalDate, onPick: (PlanDay) -> Unit, onDismiss: () -> Unit) {
+    val current = Training.plan(data.training, date)
+    val planned = Training.plan(date)
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
+            Text("What are you doing today?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 4.dp))
+            Text("Only today changes. The rest of the week keeps its plan.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+            Spacer(Modifier.height(8.dp))
+            val options: List<Triple<PlanDay, String, String>> = SessionDay.entries.map { d ->
+                val last = data.training.sessions.filter { it.finished && it.day == d.name }.maxByOrNull { it.date }
+                Triple(PlanDay.Gym(d) as PlanDay, d.title, d.focus + (last?.let { " · last " + LocalDate.parse(it.date).format(shortDay) } ?: ""))
+            } + listOf(
+                Triple(PlanDay.FootballOrPosture, "Posture routine", "10 min guided, or football"),
+                Triple(PlanDay.RestOrWalk, "Rest day", "Rest or a 30-45 min walk"),
+            )
+            options.forEach { (plan, title, subtitle) ->
+                val selected = plan == current
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 3.dp)
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable { onPick(plan) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconBubble(
+                        when (plan) {
+                            is PlanDay.Gym -> Icons.Filled.FitnessCenter
+                            PlanDay.FootballOrPosture -> Icons.Filled.SelfImprovement
+                            PlanDay.RestOrWalk -> Icons.Filled.Bedtime
+                        },
+                        if (plan is PlanDay.Gym) MaterialTheme.colorScheme.primary else MaterialTheme.tones.calm,
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                            if (plan == planned) {
+                                Spacer(Modifier.width(8.dp))
+                                Badge("Planned", MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (selected) Icon(Icons.Filled.CheckCircle, "Selected", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}

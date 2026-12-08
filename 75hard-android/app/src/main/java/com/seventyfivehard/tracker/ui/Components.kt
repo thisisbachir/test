@@ -1,6 +1,15 @@
 package com.seventyfivehard.tracker.ui
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ColumnScope
@@ -104,8 +113,7 @@ fun StatTile(value: String, label: String, modifier: Modifier = Modifier, accent
     Column(
         modifier
             .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, MaterialTheme.tones.cardBorder, MaterialTheme.shapes.large)
+            .glassCard()
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Text(value, style = MaterialTheme.typography.headlineSmall, color = accent, maxLines = 1)
@@ -198,10 +206,11 @@ fun ProgressRing(
     size: Dp = 64.dp,
     stroke: Dp = 7.dp,
     color: Color = MaterialTheme.colorScheme.primary,
+    track: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     content: @Composable () -> Unit = {},
 ) {
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
     val p = progress.coerceIn(0f, 1f)
+    val holo = color == MaterialTheme.colorScheme.primary
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = stroke.toPx()
@@ -209,7 +218,17 @@ fun ProgressRing(
             val arcSize = androidx.compose.ui.geometry.Size(this.size.width - w, this.size.height - w)
             val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
             drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(w))
-            if (p > 0f) drawArc(color, -90f, 360f * p, false, topLeft, arcSize, style = Stroke(w, cap = StrokeCap.Round))
+            if (p > 0f) {
+                if (holo) {
+                    // Sweep starts at 3 o'clock; turn the canvas so the gradient follows the arc from 12.
+                    rotate(-90f) {
+                        drawArc(Brush.sweepGradient(Holo.bright + Holo.bright.first()), 0f, 360f * p, false, topLeft, arcSize,
+                            style = Stroke(w, cap = StrokeCap.Round))
+                    }
+                } else {
+                    drawArc(color, -90f, 360f * p, false, topLeft, arcSize, style = Stroke(w, cap = StrokeCap.Round))
+                }
+            }
         }
         content()
     }
@@ -218,15 +237,11 @@ fun ProgressRing(
 /** Rounded progress bar. */
 @Composable
 fun Bar(progress: Float, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary, height: Dp = 8.dp) {
-    LinearProgressIndicator(
-        progress = { progress.coerceIn(0f, 1f) },
-        modifier = modifier.fillMaxWidth().height(height).clip(CircleShape),
-        color = color,
-        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        strokeCap = StrokeCap.Round,
-        gapSize = 0.dp,
-        drawStopIndicator = {},
-    )
+    val p = progress.coerceIn(0f, 1f)
+    val fill = if (color == MaterialTheme.colorScheme.primary) Brush.horizontalGradient(Holo.bright) else SolidColor(color)
+    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+        if (p > 0f) Box(Modifier.fillMaxWidth(p).fillMaxHeight().clip(CircleShape).background(fill))
+    }
 }
 
 /** Friendly placeholder for empty lists. */
@@ -248,12 +263,32 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
 /** Full-width primary call to action. */
 @Composable
 fun BigButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true) {
-    Button(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().height(54.dp), shape = MaterialTheme.shapes.medium) {
-        if (icon != null) {
-            Icon(icon, null, Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.fillMaxWidth().height(54.dp),
+        shape = MaterialTheme.shapes.medium,
+        contentPadding = PaddingValues(),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent,
+            contentColor = Color.White,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        ),
+    ) {
+        Row(
+            Modifier
+                .fillMaxSize()
+                .then(if (enabled) Modifier.background(Holo.fill) else Modifier)
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(icon, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(text, style = MaterialTheme.typography.labelLarge)
         }
-        Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -289,16 +324,47 @@ fun Panel(
             .fillMaxWidth()
             .padding(bottom = 12.dp)
             .clip(MaterialTheme.shapes.large)
-            .background(color)
-            .border(
-                if (highlight != null) 2.dp else 1.dp,
-                highlight ?: if (color == MaterialTheme.colorScheme.surfaceContainer) MaterialTheme.tones.cardBorder else Color.Transparent,
-                MaterialTheme.shapes.large,
-            )
+            .glassCard(color, highlight)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(padding),
         content = content,
     )
+}
+
+/**
+ * Card surface: the default colour becomes frosted glass with a holographic hairline,
+ * any other colour is drawn solid. [highlight] draws a thicker gradient outline.
+ */
+@Composable
+fun Modifier.glassCard(color: Color = MaterialTheme.colorScheme.surfaceContainer, highlight: Color? = null): Modifier {
+    val glass = color == MaterialTheme.colorScheme.surfaceContainer
+    val shape = MaterialTheme.shapes.large
+    val fill = if (glass) MaterialTheme.tones.glass else color
+    return this
+        .background(fill, shape)
+        .then(
+            when {
+                highlight != null -> Modifier.border(2.dp, Brush.linearGradient(listOf(highlight) + Holo.bright.drop(1)), shape)
+                glass -> Modifier.border(1.dp, MaterialTheme.tones.glassBorder, shape)
+                else -> Modifier
+            },
+        )
+}
+
+/** The hero card: deep holographic gradient with white text. */
+@Composable
+fun HoloPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .clip(MaterialTheme.shapes.large)
+            .background(Brush.linearGradient(Holo.deep))
+            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.05f))), MaterialTheme.shapes.large)
+            .padding(16.dp),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides Color.White) { content() }
+    }
 }
 
 /** Small rounded label, e.g. "Week 1 of 12" or "Deload". */

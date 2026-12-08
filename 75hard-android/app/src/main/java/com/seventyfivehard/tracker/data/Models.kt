@@ -124,6 +124,8 @@ data class TrainingData(
     val pelvic: Map<String, Int> = emptyMap(),
     /** Dates with a football game. */
     val football: Set<String> = emptySet(),
+    /** Days where you picked a different workout: ISO date -> SessionDay name, "POSTURE" or "REST". */
+    val dayPlan: Map<String, String> = emptyMap(),
     /** Guided practices finished (ids from Practices), keyed by ISO date. */
     val practices: Map<String, Set<String>> = emptyMap(),
 )

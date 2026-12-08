@@ -15,6 +15,7 @@ import com.seventyfivehard.tracker.data.WorkoutSession
 import com.seventyfivehard.tracker.domain.Life
 import com.seventyfivehard.tracker.domain.Retention
 import com.seventyfivehard.tracker.domain.Training
+import com.seventyfivehard.tracker.program.PlanDay
 import com.seventyfivehard.tracker.program.SessionDay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -143,6 +144,14 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     fun finishSession(id: Long) {
         updateSession(id) { it.copy(finished = true, finishedAt = System.currentTimeMillis()) }
         skipRest()
+    }
+
+    /** Pick what [date] holds: a routine, posture or rest. Choosing the weekly split's own plan clears the change. */
+    fun setDayPlan(date: LocalDate, choice: PlanDay) = repo.update { d ->
+        val key = date.toString()
+        val value = Training.planValue(choice, date)
+        val plans = if (value == null) d.training.dayPlan - key else d.training.dayPlan + (key to value)
+        d.copy(training = d.training.copy(dayPlan = plans))
     }
 
     fun reopenSession(id: Long) = updateSession(id) { it.copy(finished = false, finishedAt = null) }

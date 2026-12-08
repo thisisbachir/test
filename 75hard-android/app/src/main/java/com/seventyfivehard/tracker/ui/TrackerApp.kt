@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -155,12 +156,14 @@ fun AppScaffold(
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     content: @Composable (Modifier) -> Unit,
 ) {
+    Box(Modifier.fillMaxSize()) {
+    AuroraBackground()
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (showTabs) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+                NavigationBar(containerColor = MaterialTheme.tones.glass, tonalElevation = 0.dp) {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = tab == t,
@@ -180,6 +183,7 @@ fun AppScaffold(
             }
         },
     ) { padding -> content(Modifier.padding(padding)) }
+    }
 }
 
 @Composable
@@ -282,7 +286,7 @@ fun TabPage(
                 if (subtitle != null) {
                     Text(subtitle, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(title, style = MaterialTheme.typography.headlineLarge)
+                Text(title, style = MaterialTheme.typography.headlineLarge.copy(brush = MaterialTheme.tones.titleBrush))
             }
             action()
         }

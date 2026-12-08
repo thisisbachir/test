@@ -55,7 +55,7 @@ object Life {
             ChainRow.GYM -> when {
                 d.training.sessions.any { it.date == key && it.finished } -> 1f
                 d.training.sessions.any { it.date == key } -> 0.5f
-                Training.plan(date) is PlanDay.Gym -> 0f
+                Training.plan(d.training, date) is PlanDay.Gym -> 0f
                 else -> null
             }
             ChainRow.POSTURE -> if (key in d.training.posture) 1f else 0f
@@ -101,7 +101,7 @@ object Life {
     fun weekSummary(d: AppData, monday: LocalDate, today: LocalDate): WeekSummary {
         val sunday = monday.plusDays(6)
         val days = (0..6).map { monday.plusDays(it.toLong()) }.filter { !it.isAfter(today) }
-        val offDays = days.filter { Training.plan(it) !is PlanDay.Gym }
+        val offDays = days.filter { Training.plan(d.training, it) !is PlanDay.Gym }
         val sleep = d.habits.list.firstOrNull { it.id == "sleep" && !it.archived }
         val scores = days.map { habitScore(d, it) }
         val doneTotal = scores.sumOf { it.first }

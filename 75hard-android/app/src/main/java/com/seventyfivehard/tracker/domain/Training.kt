@@ -38,6 +38,27 @@ object Training {
 
     fun gymDay(date: LocalDate): SessionDay? = (plan(date) as? PlanDay.Gym)?.day
 
+    const val PLAN_POSTURE = "POSTURE"
+    const val PLAN_REST = "REST"
+
+    /** The day's plan, taking your own choice for that day over the weekly split. */
+    fun plan(t: TrainingData, date: LocalDate): PlanDay = when (val v = t.dayPlan[date.toString()]) {
+        null -> plan(date)
+        PLAN_POSTURE -> PlanDay.FootballOrPosture
+        PLAN_REST -> PlanDay.RestOrWalk
+        else -> SessionDay.entries.firstOrNull { it.name == v }?.let { PlanDay.Gym(it) } ?: plan(date)
+    }
+
+    fun gymDay(t: TrainingData, date: LocalDate): SessionDay? = (plan(t, date) as? PlanDay.Gym)?.day
+
+    /** Stored value for a plan choice; null when it matches the weekly split (so nothing is stored). */
+    fun planValue(choice: PlanDay, date: LocalDate): String? = when {
+        choice == plan(date) -> null
+        choice is PlanDay.Gym -> choice.day.name
+        choice == PlanDay.RestOrWalk -> PLAN_REST
+        else -> PLAN_POSTURE
+    }
+
     fun pelvicDose(week: Int): PelvicDose {
         val w = week.coerceIn(1, Program.WEEKS)
         return Program.pelvicDoses.first { w in it.weeks }

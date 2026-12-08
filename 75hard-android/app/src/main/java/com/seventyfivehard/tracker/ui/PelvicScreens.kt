@@ -36,13 +36,13 @@ import java.time.LocalDate
 // ------------------------------------------------------------------ shared guided timer
 
 private fun cueColor(cue: Cue): Color = when (cue) {
-    Cue.READY -> Color(0xFF6E6E78)
-    Cue.SQUEEZE -> Color(0xFFE8502F)
-    Cue.DRAW -> Color(0xFF8C5BE0)
-    Cue.RELAX -> Color(0xFF2F7BD0)
-    Cue.LET_GO -> Color(0xFF1F9E70)
-    Cue.INHALE -> Color(0xFF14A3B8)
-    Cue.EXHALE -> Color(0xFF4F63D9)
+    Cue.READY -> Color(0xFF6B6890)
+    Cue.SQUEEZE -> Color(0xFFE0438E)
+    Cue.DRAW -> Color(0xFF8B5CF6)
+    Cue.RELAX -> Color(0xFF3B6FF0)
+    Cue.LET_GO -> Color(0xFF10A37A)
+    Cue.INHALE -> Color(0xFF0EA5C6)
+    Cue.EXHALE -> Color(0xFF6366F1)
 }
 
 /** How big the circle is during a phase: it shrinks on a squeeze and grows on a let-go or in-breath. */
@@ -276,7 +276,7 @@ fun PelvicTimerScreen(vm: TrackerViewModel, data: AppData, date: LocalDate, modi
                     p.title,
                     subtitle = p.dose,
                     icon = practiceIcon(p.id),
-                    tint = Color(0xFF8C5BE0),
+                    tint = Color(0xFF8B5CF6),
                     onClick = { nav.push(Routes.practice(p.id, date)) },
                     trailing = { if (p.id in doneToday) CheckDot(true) else Chevron() },
                     modifier = Modifier.padding(horizontal = 8.dp),

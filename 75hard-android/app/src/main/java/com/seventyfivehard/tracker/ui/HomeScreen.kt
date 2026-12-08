@@ -139,15 +139,16 @@ fun HomeScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: 
 private fun DaySummary(data: AppData, today: LocalDate) {
     val (done, total) = Life.habitScore(data, today)
     val complete = total > 0 && done == total
-    Panel(color = MaterialTheme.colorScheme.primaryContainer) {
+    HoloPanel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ProgressRing(
                 if (total == 0) 0f else done.toFloat() / total,
                 size = 76.dp,
                 stroke = 8.dp,
-                color = if (complete) MaterialTheme.tones.success else MaterialTheme.colorScheme.primary,
+                color = if (complete) Color(0xFF6EE7B7) else Color.White,
+                track = Color.White.copy(alpha = 0.22f),
             ) {
-                Text("$done/$total", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text("$done/$total", style = MaterialTheme.typography.titleLarge, color = Color.White)
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
@@ -157,16 +158,16 @@ private fun DaySummary(data: AppData, today: LocalDate) {
                         done == 0 -> "Let's get the day going"
                         else -> "${total - done} habit${if (total - done == 1) "" else "s"} to go"
                     },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White,
                 )
                 Spacer(Modifier.height(6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val week = Training.week(data.training, today)
-                    Badge(programLine(data, today), MaterialTheme.colorScheme.onPrimaryContainer)
-                    if (Training.isDeload(week)) Badge("Deload week", MaterialTheme.tones.warningText)
+                    Badge(programLine(data, today), Color.White)
+                    if (Training.isDeload(week)) Badge("Deload week", Color(0xFFFDE68A))
                     if (data.retention.enabled && !data.retention.discreet) {
-                        Badge("${data.retention.label} day ${Retention.currentDays(data.retention, today)}", MaterialTheme.colorScheme.onPrimaryContainer)
+                        Badge("${data.retention.label} day ${Retention.currentDays(data.retention, today)}", Color.White)
                     }
                 }
             }
@@ -180,8 +181,11 @@ fun UpNextCard(vm: TrackerViewModel, data: AppData, date: LocalDate) {
     val nav = LocalNav.current
     val week = Training.week(data.training, date)
     val key = date.toString()
+    var picking by remember { mutableStateOf(false) }
+    if (picking) PlanPickerSheet(data, date, onPick = { vm.setDayPlan(date, it); picking = false }) { picking = false }
+    val changed = key in data.training.dayPlan
     Panel {
-        when (val plan = Training.plan(date)) {
+        when (val plan = Training.plan(data.training, date)) {
             is PlanDay.Gym -> {
                 val session = data.training.sessions.lastOrNull { it.date == key && it.day == plan.day.name }
                 val program = Program.sessions.getValue(plan.day)
@@ -193,7 +197,9 @@ fun UpNextCard(vm: TrackerViewModel, data: AppData, date: LocalDate) {
                         Text("${plan.day.focus} · ${program.exercises.size} lifts · about 60 min",
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    if (session == null) ChangeButton { picking = true }
                 }
+                if (changed) Note(Icons.Filled.SwapHoriz, "Your pick for today (the plan said ${planLabel(Training.plan(date))})", MaterialTheme.colorScheme.primary)
                 if (Training.isDeload(week)) Note(Icons.Filled.Info, "Deload: about 60% weight, half the sets.", MaterialTheme.tones.warningText)
                 if (date.minusDays(1).toString() in data.training.football && plan.day.name.startsWith("LOWER")) {
                     Note(Icons.Filled.SportsSoccer, "Football yesterday: drop one set per leg exercise.", MaterialTheme.tones.infoText)
@@ -225,7 +231,9 @@ fun UpNextCard(vm: TrackerViewModel, data: AppData, date: LocalDate) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    ChangeButton { picking = true }
                 }
+                if (changed) Note(Icons.Filled.SwapHoriz, "Your pick for today (the plan said ${planLabel(Training.plan(date))})", MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(14.dp))
                 if (posture) DoneRow("Posture routine done") { nav.push(Routes.posture(date)) }
                 else BigButton("Start posture routine", { nav.push(Routes.posture(date)) }, icon = Icons.Filled.PlayArrow)
@@ -292,7 +300,7 @@ private fun HabitRow(vm: TrackerViewModel, data: AppData, habit: Habit, today: L
                     HabitKind.MANUAL -> vm.toggleHabit(habit.id, today)
                     HabitKind.AUTO_PELVIC -> nav.push(Routes.pelvic(today))
                     HabitKind.AUTO_TRAINING -> {
-                        val day = Training.gymDay(today)
+                        val day = Training.gymDay(data.training, today)
                         if (day != null) nav.push(Routes.session(vm.openSession(today, day))) else nav.push(Routes.posture(today))
                     }
                 }
