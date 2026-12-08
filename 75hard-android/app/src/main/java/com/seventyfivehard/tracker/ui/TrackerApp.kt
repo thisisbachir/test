@@ -160,6 +160,8 @@ fun AppScaffold(
     AuroraBackground()
     Scaffold(
         containerColor = Color.Transparent,
+        // A transparent container has no matching text colour, so set it explicitly.
+        contentColor = MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (showTabs) {
