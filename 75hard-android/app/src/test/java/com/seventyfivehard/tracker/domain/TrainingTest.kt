@@ -194,4 +194,41 @@ class TrainingTest {
         // Unknown values fall back to the split.
         assertEquals(Training.plan(dec7), Training.plan(t.copy(dayPlan = mapOf(dec7.toString() to "LEGS_C")), dec7))
     }
+
+    @Test fun everyProgramExerciseIsOnTheMuscleMap() {
+        val missing = Program.allExercises.map { it.id }.filterNot { it in com.seventyfivehard.tracker.program.Muscles.byExercise }
+        assertTrue("Not mapped: $missing", missing.isEmpty())
+    }
+
+    @Test fun muscleSetsCountMainMoversFullAndHelpersHalf() {
+        val s = benchSession(1, "2026-12-07", 60.0 to 8, 60.0 to 7).copy(absRounds = 2)
+        val sets = Training.muscleSets(TrainingData(sessions = listOf(s)), dec7)
+        val m = com.seventyfivehard.tracker.program.Muscle.entries.associateBy { it.name }
+        assertEquals(2.0, sets[m["CHEST"]]!!, 0.0)       // two done bench sets
+        assertEquals(1.0, sets[m["TRICEPS"]]!!, 0.0)     // helper: half of 2
+        // Dead hang (main mover, 1 set) + 2 rounds of hanging knee raises (helper, half each) = 2.
+        assertEquals(2.0, sets[m["FOREARMS"]]!!, 0.0)
+        assertEquals(4.0, sets[m["ABS"]]!!, 0.0) // 2 rounds each of knee raises and plank, both main movers for abs
+        // Next week's sessions don't count.
+        assertTrue(Training.muscleSets(TrainingData(sessions = listOf(s)), dec7.plusDays(7)).isEmpty())
+        val planned = Training.plannedMuscleSets()
+        assertTrue(planned.getValue(m["CHEST"]!!) >= 8.0)
+        assertTrue(Training.plannedMuscleSets(deload = true).getValue(m["CHEST"]!!) < planned.getValue(m["CHEST"]!!))
+    }
+
+    @Test fun personalBestsFindTheTopSetAndE1rm() {
+        val t2 = TrainingData(sessions = listOf(
+            benchSession(1, "2026-12-07", 60.0 to 8, 60.0 to 7),
+            benchSession(2, "2026-12-14", 62.5 to 6, 57.5 to 10),
+        ))
+        val bench = Training.personalBests(t2).first { it.exerciseId == "bench_press" }
+        assertEquals(62.5, bench.best.kg!!, 0.0)
+        assertEquals(LocalDate.of(2026, 12, 14), bench.bestDate)
+        // 57.5 x 10 = 76.7 beats 62.5 x 6 = 75.0 and 60 x 8 = 76.0
+        assertEquals(57.5 * (1 + 10 / 30.0), bench.e1rm!!, 0.001)
+        assertEquals(LocalDate.of(2026, 12, 14), bench.lastPr)
+        assertEquals(2, bench.sessions)
+        val hang = Training.personalBests(t2).first { it.exerciseId == "dead_hang" }
+        assertNull(hang.e1rm)
+    }
 }

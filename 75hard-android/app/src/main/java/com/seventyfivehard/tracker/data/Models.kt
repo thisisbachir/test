@@ -24,6 +24,7 @@ data class AppData(
     /** Sunday reviews keyed by the ISO date of that week's Monday. */
     val reviews: Map<String, WeeklyReview> = emptyMap(),
     val reading: ReadingData = ReadingData(),
+    val nutrition: NutritionData = NutritionData(),
     val settings: Settings = Settings(),
 )
 
@@ -285,4 +286,91 @@ data class ReadingData(
     val fontScale: Float = 1f,
     /** Reader screen brightness 0..1; below 0.1 the page is also dimmed. Negative = follow the system. */
     val brightness: Float = -1f,
+)
+
+// ---------------------------------------------------------------- nutrition
+
+@Serializable
+enum class Meal(val label: String) { BREAKFAST("Breakfast"), LUNCH("Lunch"), DINNER("Dinner"), SNACK("Snacks") }
+
+@Serializable
+enum class FoodSource { DATABASE, CUSTOM, QUICK, AI }
+
+/** Energy and macros: per 100 g for foods, or the actual amount for a logged entry. */
+@Serializable
+data class Macros(
+    val kcal: Double = 0.0,
+    val protein: Double = 0.0,
+    val carbs: Double = 0.0,
+    val fat: Double = 0.0,
+) {
+    operator fun plus(o: Macros) = Macros(kcal + o.kcal, protein + o.protein, carbs + o.carbs, fat + o.fat)
+    operator fun times(f: Double) = Macros(kcal * f, protein * f, carbs * f, fat * f)
+}
+
+@Serializable
+data class FoodEntry(
+    val id: Long,
+    /** ISO date. */
+    val date: String,
+    val meal: Meal,
+    val name: String,
+    /** Amount eaten; null for quick-add entries that only have totals. */
+    val grams: Double? = null,
+    /** Snapshot of the food's values per 100 g at log time, so changing grams rescales the entry. */
+    val per100: Macros? = null,
+    val total: Macros,
+    val source: FoodSource,
+    /** Database or custom food id, for "recent" and "log again". */
+    val foodId: String? = null,
+)
+
+@Serializable
+data class CustomFood(
+    val id: String,
+    val name: String,
+    val per100: Macros,
+    val servingGrams: Double? = null,
+    val servingName: String? = null,
+)
+
+@Serializable
+enum class Sex { MALE, FEMALE }
+
+@Serializable
+enum class Activity(val label: String, val detail: String, val factor: Double) {
+    SEDENTARY("Mostly sitting", "Desk job, little walking", 1.2),
+    LIGHT("Lightly active", "On your feet some of the day, or 1-3 workouts a week", 1.375),
+    MODERATE("Active", "3-5 workouts a week", 1.55),
+    VERY("Very active", "Hard training most days, or a physical job", 1.725),
+}
+
+@Serializable
+enum class Goal(val label: String, val kcalDelta: Int) {
+    LOSE("Lose fat (about 0.5 kg a week)", -500),
+    LOSE_SLOW("Lose slowly (about 0.25 kg a week)", -250),
+    MAINTAIN("Maintain", 0),
+    LEAN_GAIN("Build muscle (lean gain)", 250),
+}
+
+@Serializable
+data class BodyProfile(
+    val sex: Sex = Sex.MALE,
+    val birthYear: Int = 1995,
+    val heightCm: Double = 175.0,
+    val activity: Activity = Activity.MODERATE,
+    val goal: Goal = Goal.MAINTAIN,
+)
+
+@Serializable
+data class NutritionData(
+    val entries: List<FoodEntry> = emptyList(),
+    val myFoods: List<CustomFood> = emptyList(),
+    /** Needed for automatic targets; null until set up. */
+    val profile: BodyProfile? = null,
+    /** Your own numbers; they win over the calculated ones. */
+    val manualKcal: Int? = null,
+    val manualProtein: Int? = null,
+    /** OpenRouter model id used for meal scans. The API key is stored separately and never backed up. */
+    val aiModel: String = "google/gemini-2.5-flash",
 )

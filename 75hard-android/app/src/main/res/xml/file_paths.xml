@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <files-path name="photos" path="photos/" />
+    <!-- Meal photos for AI scans: temporary, deleted after the scan. -->
+    <cache-path name="meals" path="meals/" />
 </paths>

@@ -62,7 +62,7 @@ fun HomeScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: 
         subtitle = today.format(dayMonth),
         modifier = modifier,
         action = {
-            IconButton(onClick = { nav.push(Routes.SETTINGS) }) { Icon(Icons.Filled.Settings, "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton(onClick = { nav.push(Routes.MORE) }) { Icon(Icons.Filled.GridView, "More: 75 Hard, habits, weigh-ins, settings", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         },
     ) {
         Spacer(Modifier.height(12.dp))
@@ -70,6 +70,9 @@ fun HomeScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: 
 
         SectionLabel("Up next")
         UpNextCard(vm, data, today)
+
+        SectionLabel("Food")
+        FoodTodayCard(data, today)
 
         SectionLabel("Habits", action = "Edit", onAction = { nav.push(Routes.HABITS) })
         Panel(padding = 8.dp) {

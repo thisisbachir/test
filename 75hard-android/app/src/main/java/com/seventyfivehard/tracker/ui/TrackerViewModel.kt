@@ -6,6 +6,17 @@ import com.seventyfivehard.tracker.data.Habit
 import com.seventyfivehard.tracker.data.Book
 import com.seventyfivehard.tracker.data.Books
 import com.seventyfivehard.tracker.data.ReadingData
+import com.seventyfivehard.tracker.data.AiKey
+import com.seventyfivehard.tracker.data.CustomFood
+import com.seventyfivehard.tracker.data.FoodDb
+import com.seventyfivehard.tracker.data.FoodEntry
+import com.seventyfivehard.tracker.data.MealPhotos
+import com.seventyfivehard.tracker.data.MealScan
+import com.seventyfivehard.tracker.data.NutritionData
+import com.seventyfivehard.tracker.data.ScanException
+import com.seventyfivehard.tracker.data.ScanResult
+import com.seventyfivehard.tracker.data.toItem
+import com.seventyfivehard.tracker.domain.FoodItem
 import com.seventyfivehard.tracker.data.Milestone
 import com.seventyfivehard.tracker.data.RetentionData
 import com.seventyfivehard.tracker.data.RetentionDay
@@ -314,6 +325,100 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateReading(transform: (ReadingData) -> ReadingData) = repo.update { it.copy(reading = transform(it.reading)) }
+
+    // ---- Food ----
+
+    fun updateNutrition(transform: (NutritionData) -> NutritionData) = repo.update { it.copy(nutrition = transform(it.nutrition)) }
+
+    fun logFood(entries: List<FoodEntry>) {
+        if (entries.isEmpty()) return
+        updateNutrition { it.copy(entries = it.entries + entries) }
+        _messages.value = if (entries.size == 1) "Logged ${entries.first().name}" else "Logged ${entries.size} items"
+    }
+
+    fun updateEntry(id: Long, transform: (FoodEntry) -> FoodEntry) = updateNutrition { n ->
+        n.copy(entries = n.entries.map { if (it.id == id) transform(it) else it })
+    }
+
+    fun deleteEntry(id: Long) = updateNutrition { n -> n.copy(entries = n.entries.filterNot { it.id == id }) }
+
+    fun saveCustomFood(food: CustomFood) = updateNutrition { n -> n.copy(myFoods = n.myFoods.filterNot { it.id == food.id } + food) }
+
+    fun deleteCustomFood(id: String) = updateNutrition { n -> n.copy(myFoods = n.myFoods.filterNot { it.id == id }) }
+
+    /** Bundled database plus your own foods; loads the database off the main thread on first use. */
+    suspend fun foods(): List<FoodItem> = withContext(Dispatchers.IO) {
+        data.value.nutrition.myFoods.map { it.toItem() } + FoodDb.all(getApplication())
+    }
+
+    fun aiKey(): String = AiKey.get(getApplication())
+
+    fun setAiKey(key: String) = AiKey.set(getApplication(), key)
+
+    sealed interface ScanState {
+        data object Idle : ScanState
+        data object Running : ScanState
+        data class Done(val result: ScanResult, val photo: File?) : ScanState
+        data class Failed(val message: String) : ScanState
+    }
+
+    private val _scan = MutableStateFlow<ScanState>(ScanState.Idle)
+    val scan: StateFlow<ScanState> = _scan.asStateFlow()
+    private var scanJob: Job? = null
+
+    fun newMealPhotoFile(): File = MealPhotos.newFile(getApplication())
+
+    fun importMealPhoto(source: Uri, onReady: (File) -> Unit) = viewModelScope.launch {
+        val file = withContext(Dispatchers.IO) { MealPhotos.copyFrom(getApplication(), source) }
+        if (file == null) _messages.value = "Couldn't open that photo" else onReady(file)
+    }
+
+    /** Sends the photo and/or description to the chosen model through OpenRouter. */
+    fun startScan(photo: File?, hint: String) {
+        scanJob?.cancel()
+        _scan.value = ScanState.Running
+        scanJob = viewModelScope.launch {
+            _scan.value = try {
+                val result = withContext(Dispatchers.IO) {
+                    val jpeg = photo?.let { MealPhotos.jpegForScan(it) ?: throw ScanException("Couldn't read that photo.") }
+                    MealScan.scan(aiKey(), data.value.nutrition.aiModel, hint, jpeg)
+                }
+                ScanState.Done(result, photo)
+            } catch (e: ScanException) {
+                ScanState.Failed(e.message ?: "The scan failed.")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ScanState.Failed("The scan failed: ${e.message ?: e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    fun cancelScan() {
+        scanJob?.cancel()
+        _scan.value = ScanState.Idle
+    }
+
+    /** Clears the result and deletes the temporary photo. */
+    fun finishScan() {
+        scanJob?.cancel()
+        _scan.value = ScanState.Idle
+        viewModelScope.launch(Dispatchers.IO) { MealPhotos.clear(getApplication()) }
+    }
+
+    /** Checks the key and model with a tiny request; reports the outcome as a message. */
+    fun testAi(key: String, model: String, onResult: (Boolean, String) -> Unit) = viewModelScope.launch {
+        val outcome = withContext(Dispatchers.IO) {
+            try {
+                true to "Works. ${model.substringAfter('/')} replied: " + MealScan.test(key, model)
+            } catch (e: ScanException) {
+                false to (e.message ?: "Failed")
+            } catch (e: Exception) {
+                false to "Failed: ${e.message ?: e.javaClass.simpleName}"
+            }
+        }
+        onResult(outcome.first, outcome.second)
+    }
 
     // ---- Photos ----
 

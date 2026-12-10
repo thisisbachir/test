@@ -5,6 +5,8 @@ import com.seventyfivehard.tracker.data.SetLog
 import com.seventyfivehard.tracker.data.TrainingData
 import com.seventyfivehard.tracker.data.WorkoutSession
 import com.seventyfivehard.tracker.program.Exercise
+import com.seventyfivehard.tracker.program.Muscle
+import com.seventyfivehard.tracker.program.Muscles
 import com.seventyfivehard.tracker.program.PelvicDose
 import com.seventyfivehard.tracker.program.PlanDay
 import com.seventyfivehard.tracker.program.Program
@@ -201,6 +203,59 @@ object Training {
         val previous = earlier.maxWithOrNull(setOrder) ?: return@mapNotNull null
         if (beats(best, previous)) Record(log.exerciseId, best, previous) else null
     }
+
+    // ------------------------------------------------------------ muscles and records
+
+    private fun MutableMap<Muscle, Double>.addSets(exerciseId: String, sets: Double) {
+        val work = Muscles.byExercise[exerciseId] ?: return
+        work.primary.forEach { merge(it, sets, Double::plus) }
+        work.secondary.forEach { merge(it, sets * 0.5, Double::plus) }
+    }
+
+    /** Sets done per muscle in the week starting [monday]: a full set for main movers, half for helpers. */
+    fun muscleSets(t: TrainingData, monday: LocalDate): Map<Muscle, Double> {
+        val out = mutableMapOf<Muscle, Double>()
+        t.sessions.filter { s -> LocalDate.parse(s.date).let { !it.isBefore(monday) && !it.isAfter(monday.plusDays(6)) } }.forEach { s ->
+            s.exercises.forEach { log -> out.addSets(log.exerciseId, log.sets.count { it.done }.toDouble()) }
+            Program.sessions[SessionDay.entries.firstOrNull { it.name == s.day }]?.abs?.let { abs ->
+                out.addSets(abs.a.id, s.absRounds.toDouble())
+                out.addSets(abs.b.id, s.absRounds.toDouble())
+            }
+        }
+        return out
+    }
+
+    /** What a full week of the program asks of each muscle, counted the same way. */
+    fun plannedMuscleSets(deload: Boolean = false): Map<Muscle, Double> {
+        val out = mutableMapOf<Muscle, Double>()
+        Program.sessions.values.forEach { session ->
+            session.exercises.forEach { out.addSets(it.id, targetSets(it, deload).toDouble()) }
+            out.addSets(session.abs.a.id, session.abs.rounds.toDouble())
+            out.addSets(session.abs.b.id, session.abs.rounds.toDouble())
+        }
+        return out
+    }
+
+    data class PersonalBest(
+        val exerciseId: String,
+        /** Heaviest set (ties: more reps); for bodyweight moves, most reps or seconds. */
+        val best: SetLog,
+        val bestDate: LocalDate,
+        /** Highest estimated one-rep max and its date; null for bodyweight moves. */
+        val e1rm: Double?,
+        val e1rmDate: LocalDate?,
+        /** Most recent session that set a record, if any. */
+        val lastPr: LocalDate?,
+        val sessions: Int,
+    )
+
+    fun personalBests(t: TrainingData): List<PersonalBest> = Program.allExercises.mapNotNull { ex ->
+        val points = exerciseHistory(t, ex.id)
+        if (points.isEmpty()) return@mapNotNull null
+        val top = points.maxWithOrNull(compareBy(setOrder) { it.best })!!
+        val e1 = points.flatMap { p -> p.sets.mapNotNull { s -> e1rm(s)?.let { it to p.date } } }.maxByOrNull { it.first }
+        PersonalBest(ex.id, top.best, top.date, e1?.first, e1?.second, points.lastOrNull { it.pr }?.date, points.size)
+    }.sortedWith(compareByDescending<PersonalBest> { it.lastPr ?: it.bestDate }.thenBy { it.exerciseId })
 
     fun pelvicSets(t: TrainingData, date: LocalDate): Int = t.pelvic[date.toString()] ?: 0
 

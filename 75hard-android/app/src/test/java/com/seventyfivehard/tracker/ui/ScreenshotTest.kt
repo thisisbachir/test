@@ -73,7 +73,14 @@ class ScreenshotTest {
     @Test fun readDark() = tab("03_read", Tab.READ, true)
     @Test fun progressLight() = tab("04_progress", Tab.PROGRESS, false)
     @Test fun progressDark() = tab("04_progress", Tab.PROGRESS, true)
-    @Test fun moreLight() = tab("05_more", Tab.MORE, false)
+    @Test fun moreLight() = route("05_more", { Routes.MORE }, false)
+    @Test fun foodLight() = tab("17_food", Tab.FOOD, false)
+    @Test fun foodDark() = tab("17_food", Tab.FOOD, true)
+    @Test fun foodAddLight() = route("18_food_add", { Routes.foodAdd(today, com.seventyfivehard.tracker.data.Meal.DINNER) }, false)
+    @Test fun foodScanDark() = route("19_food_scan", { Routes.foodScan(today, com.seventyfivehard.tracker.data.Meal.DINNER) }, true)
+    @Test fun foodSettingsLight() = route("20_food_settings", { Routes.FOOD_SETTINGS }, false)
+    @Test fun musclesDark() = route("21_muscles", { Routes.MUSCLES }, true)
+    @Test fun recordsLight() = route("22_records", { Routes.RECORDS }, false)
 
     @Test fun sessionLight() = route("06_session", { d -> Routes.session(d.training.sessions.last().id) }, false)
     @Test fun sessionDark() = route("06_session", { d -> Routes.session(d.training.sessions.last().id) }, true)
@@ -90,6 +97,13 @@ class ScreenshotTest {
     @Test fun controlLight() = route("16_control", { Routes.practice("control_practice", today) }, false)
     @Test fun pelvicDark() = route("07_pelvic", { Routes.pelvic(today) }, true)
 }
+
+private typealias M = com.seventyfivehard.tracker.data.Macros
+
+private fun food(date: LocalDate, meal: com.seventyfivehard.tracker.data.Meal, name: String, grams: Double, per100: M,
+    source: com.seventyfivehard.tracker.data.FoodSource = com.seventyfivehard.tracker.data.FoodSource.DATABASE) =
+    com.seventyfivehard.tracker.data.FoodEntry(name.hashCode().toLong() + meal.ordinal, date.toString(), meal, name, grams, per100,
+        per100 * (grams / 100.0), source, "x")
 
 /** Two weeks into the program with some history, used for screenshots. */
 object SampleData {
@@ -140,6 +154,20 @@ object SampleData {
             ),
             weighIns = mapOf("2026-12-04" to 82.4, "2026-12-11" to 81.9, "2026-12-16" to 81.6),
             milestones = listOf(Milestone(1, "Launch landing page", targetDate = "2026-12-20"), Milestone(2, "First 10 customers", targetDate = "2027-01-31")),
+            nutrition = com.seventyfivehard.tracker.data.NutritionData(
+                profile = com.seventyfivehard.tracker.data.BodyProfile(birthYear = 1996, heightCm = 178.0,
+                    goal = com.seventyfivehard.tracker.data.Goal.LOSE_SLOW),
+                entries = listOf(
+                    food(today, com.seventyfivehard.tracker.data.Meal.BREAKFAST, "Egg, whole, cooked, hard-boiled", 100.0, M(155.0, 12.6, 1.1, 10.6)),
+                    food(today, com.seventyfivehard.tracker.data.Meal.BREAKFAST, "Soy milk, unsweetened 豆浆(无糖)", 250.0, M(31.0, 3.0, 1.2, 1.6)),
+                    food(today, com.seventyfivehard.tracker.data.Meal.BREAKFAST, "Steamed bun, plain (mantou) 馒头", 100.0, M(223.0, 7.0, 47.0, 1.1)),
+                    food(today, com.seventyfivehard.tracker.data.Meal.LUNCH, "Steamed white rice 米饭", 200.0, M(116.0, 2.6, 25.9, 0.3)),
+                    food(today, com.seventyfivehard.tracker.data.Meal.LUNCH, "Kung pao chicken (宫保鸡丁)", 260.0, M(160.0, 13.0, 8.0, 9.0),
+                        com.seventyfivehard.tracker.data.FoodSource.AI),
+                    food(today, com.seventyfivehard.tracker.data.Meal.SNACK, "Yogurt, Greek, plain, nonfat", 170.0, M(61.0, 10.3, 3.6, 0.4)),
+                ),
+                myFoods = listOf(com.seventyfivehard.tracker.data.CustomFood("my1", "Whey shake (1 scoop + water)", M(380.0, 75.0, 10.0, 5.0), 32.0, "1 scoop")),
+            ),
             reading = ReadingData(
                 books = listOf(
                     Book(1, "Atomic Habits", "James Clear", BookFormat.EPUB, "1", pages = 214, position = 6, offset = 0.4f,

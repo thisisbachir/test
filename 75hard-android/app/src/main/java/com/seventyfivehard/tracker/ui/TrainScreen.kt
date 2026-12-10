@@ -96,6 +96,15 @@ fun TrainScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
         }
 
         val history = remember(t.sessions) { t.sessions.filter { it.finished }.sortedWith(compareByDescending<WorkoutSession> { it.date }.thenByDescending { it.id }) }
+        SectionLabel("Muscles this week")
+        MuscleCard(data, today)
+        Panel(padding = 8.dp) {
+            val prs = remember(t.sessions) { Training.personalBests(t) }
+            ListRow("Personal records", subtitle = if (prs.isEmpty()) "Your best lifts show up after a workout" else "${prs.size} lifts · best sets and estimated 1RM",
+                icon = Icons.Filled.EmojiEvents, tint = MaterialTheme.tones.warning, onClick = { nav.push(Routes.RECORDS) },
+                modifier = Modifier.padding(horizontal = 8.dp))
+        }
+
         SectionLabel("History")
         if (history.isEmpty()) {
             Panel {

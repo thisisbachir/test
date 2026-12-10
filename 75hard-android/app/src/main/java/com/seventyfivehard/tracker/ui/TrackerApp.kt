@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Insights
@@ -69,9 +71,9 @@ import java.time.LocalDate
 enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     TODAY("Today", Icons.Outlined.WbSunny, Icons.Filled.WbSunny),
     TRAIN("Train", Icons.Outlined.FitnessCenter, Icons.Filled.FitnessCenter),
+    FOOD("Food", Icons.Outlined.Restaurant, Icons.Filled.Restaurant),
     READ("Read", Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Filled.MenuBook),
     PROGRESS("Progress", Icons.Outlined.Insights, Icons.Filled.Insights),
-    MORE("More", Icons.Outlined.MoreHoriz, Icons.Filled.MoreHoriz),
 }
 
 /** Detail screens open on top of the tabs. Routes are plain strings so they survive rotation. */
@@ -89,6 +91,12 @@ object Routes {
     fun practice(id: String, date: LocalDate) = "practice:$id:$date"
     fun summary(sessionId: Long) = "summary:$sessionId"
     fun routine(day: com.seventyfivehard.tracker.program.SessionDay) = "routine:${day.name}"
+    fun foodAdd(date: LocalDate, meal: com.seventyfivehard.tracker.data.Meal) = "foodadd:$date:${meal.name}"
+    fun foodScan(date: LocalDate, meal: com.seventyfivehard.tracker.data.Meal) = "foodscan:$date:${meal.name}"
+    const val FOOD_SETTINGS = "foodsettings"
+    const val MORE = "more"
+    const val RECORDS = "records"
+    const val MUSCLES = "muscles"
     const val CHALLENGE = "challenge"
     const val HABITS = "habits"
     const val MILESTONES = "milestones"
@@ -194,8 +202,8 @@ fun TabScreen(tab: Tab, vm: TrackerViewModel, data: AppData, today: LocalDate, m
         Tab.TODAY -> HomeScreen(vm, data, today, modifier)
         Tab.TRAIN -> TrainScreen(vm, data, today, modifier)
         Tab.READ -> LibraryScreen(vm, data, today, modifier)
+        Tab.FOOD -> FoodScreen(vm, data, today, modifier)
         Tab.PROGRESS -> LifeProgressScreen(data, today, modifier)
-        Tab.MORE -> MoreScreen(data, today, modifier)
     }
 }
 
@@ -211,6 +219,14 @@ fun RouteScreen(route: String, vm: TrackerViewModel, data: AppData, today: Local
         "reader" -> ReaderScreen(vm, data, arg.toLong(), today, modifier)
         "practice" -> PracticeScreen(vm, data, arg.substringBefore(':'), LocalDate.parse(arg.substringAfter(':')), modifier)
         "summary" -> WorkoutSummaryScreen(vm, data, arg.toLong(), modifier)
+        "foodadd" -> FoodAddScreen(vm, data, LocalDate.parse(arg.substringBefore(':')),
+            com.seventyfivehard.tracker.data.Meal.valueOf(arg.substringAfter(':')), modifier)
+        "foodscan" -> FoodScanScreen(vm, data, LocalDate.parse(arg.substringBefore(':')),
+            com.seventyfivehard.tracker.data.Meal.valueOf(arg.substringAfter(':')), modifier)
+        Routes.FOOD_SETTINGS -> FoodSettingsScreen(vm, data, today, modifier)
+        Routes.MORE -> MoreScreen(data, today, modifier)
+        Routes.RECORDS -> RecordsScreen(data, modifier)
+        Routes.MUSCLES -> MuscleMapScreen(data, today, modifier)
         "routine" -> RoutineScreen(vm, data, com.seventyfivehard.tracker.program.SessionDay.valueOf(arg), today, modifier)
         Routes.CHALLENGE -> ChallengeScreen(vm, data, today, modifier)
         Routes.HABITS -> HabitsScreen(vm, data, modifier)

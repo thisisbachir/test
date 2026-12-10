@@ -21,7 +21,9 @@ object Life {
     fun habitDone(d: AppData, habit: Habit, date: LocalDate): Boolean = when (habit.kind) {
         HabitKind.MANUAL -> habit.id in (d.habits.done[date.toString()] ?: emptySet()) ||
             // Reading in the app ticks the built-in "read" habit once the daily goal is reached.
-            (habit.id == "read" && readingPages(d, date) >= d.reading.dailyGoal)
+            (habit.id == "read" && readingPages(d, date) >= d.reading.dailyGoal) ||
+            // Logging food ticks "Hit protein and calories" once the day's totals reach the targets.
+            (habit.id == "nutrition" && Nutrition.hitTargets(d, date))
         HabitKind.AUTO_TRAINING -> trainingDone(d, date)
         HabitKind.AUTO_PELVIC -> Training.pelvicSets(d.training, date) >= Program.PELVIC_SETS_TARGET
     }

@@ -1,0 +1,75 @@
+# Common Chinese dishes and staples, approximate values per 100 g (home or restaurant recipes vary).
+c01	Steamed white rice 米饭	Chinese food (estimate)	116	2.6	25.9	0.3	150	1 bowl
+c02	Brown rice, cooked 糙米饭	Chinese food (estimate)	111	2.6	23.0	0.9	150	1 bowl
+c03	Plain rice congee 白粥	Chinese food (estimate)	46	1.1	9.9	0.3	250	1 bowl
+c04	Steamed bun, plain (mantou) 馒头	Chinese food (estimate)	223	7.0	47.0	1.1	100	1 bun
+c05	Pork bun (baozi) 猪肉包子	Chinese food (estimate)	227	8.5	30.0	8.0	80	1 bun
+c06	Vegetable bun 素菜包子	Chinese food (estimate)	190	6.0	32.0	4.0	80	1 bun
+c07	Pork dumplings, boiled (jiaozi) 猪肉水饺	Chinese food (estimate)	220	9.5	25.0	9.0	200	10 dumplings
+c08	Pan-fried dumplings (guotie) 锅贴	Chinese food (estimate)	260	9.0	26.0	13.0	150	6 pieces
+c09	Wonton soup 馄饨	Chinese food (estimate)	110	5.5	13.0	4.0	350	1 bowl
+c10	Wheat noodles, cooked 面条	Chinese food (estimate)	110	3.7	23.0	0.6	200	1 bowl
+c11	Beef noodle soup 牛肉面	Chinese food (estimate)	95	6.0	12.0	2.5	500	1 bowl
+c12	Lanzhou beef noodles 兰州拉面	Chinese food (estimate)	85	4.5	13.0	1.5	600	1 bowl
+c13	Zhajiang noodles 炸酱面	Chinese food (estimate)	170	6.5	24.0	5.5	400	1 bowl
+c14	Dan dan noodles 担担面	Chinese food (estimate)	190	6.0	25.0	7.5	350	1 bowl
+c15	Chongqing noodles 重庆小面	Chinese food (estimate)	150	4.5	22.0	5.0	400	1 bowl
+c16	Egg fried rice 蛋炒饭	Chinese food (estimate)	190	5.0	27.0	7.0	300	1 plate
+c17	Yangzhou fried rice 扬州炒饭	Chinese food (estimate)	185	6.0	25.0	7.0	300	1 plate
+c18	Chow mein 炒面	Chinese food (estimate)	190	6.0	25.0	7.5	300	1 plate
+c19	Rice noodles, cooked 米粉	Chinese food (estimate)	109	1.8	24.0	0.2	250	1 bowl
+c20	Rice noodle roll (cheung fun) 肠粉	Chinese food (estimate)	120	3.5	20.0	3.0	250	1 plate
+c21	Cold rice noodles (liangpi) 凉皮	Chinese food (estimate)	120	3.0	22.0	2.5	300	1 bowl
+c22	Instant noodles, dry 方便面	Chinese food (estimate)	473	9.5	61.0	21.0	85	1 pack
+c23	Fried dough stick (youtiao) 油条	Chinese food (estimate)	386	6.9	51.0	17.6	60	1 stick
+c24	Scallion pancake 葱油饼	Chinese food (estimate)	300	6.5	38.0	14.0	100	1 piece
+c25	Jianbing 煎饼果子	Chinese food (estimate)	230	8.0	30.0	9.0	250	1 piece
+c26	Soy milk, unsweetened 豆浆(无糖)	Chinese food (estimate)	31	3.0	1.2	1.6	250	1 cup
+c27	Soy milk, sweetened 豆浆(甜)	Chinese food (estimate)	50	2.6	7.0	1.4	250	1 cup
+c28	Firm tofu 北豆腐	Chinese food (estimate)	116	12.2	2.0	4.8	100	1 block slice
+c29	Silken tofu 内酯豆腐	Chinese food (estimate)	50	5.0	2.9	1.9	150	1 serving
+c30	Tea egg 茶叶蛋	Chinese food (estimate)	150	12.5	1.5	10.0	50	1 egg
+c31	Century egg 皮蛋	Chinese food (estimate)	171	14.2	4.5	10.7	50	1 egg
+c32	Salted duck egg 咸鸭蛋	Chinese food (estimate)	190	12.7	6.3	12.7	60	1 egg
+c33	Sweet potato, steamed 红薯	Chinese food (estimate)	86	1.6	20.0	0.1	200	1 medium
+c34	Corn on the cob 玉米	Chinese food (estimate)	96	3.4	21.0	1.5	150	1 cob
+c35	Kung pao chicken 宫保鸡丁	Chinese food (estimate)	160	13.0	8.0	9.0	250	1 plate
+c36	Mapo tofu 麻婆豆腐	Chinese food (estimate)	130	7.5	5.0	9.0	250	1 plate
+c37	Tomato and egg stir-fry 西红柿炒鸡蛋	Chinese food (estimate)	85	4.5	4.5	5.5	250	1 plate
+c38	Sweet and sour pork 糖醋里脊	Chinese food (estimate)	260	11.0	25.0	13.0	250	1 plate
+c39	Twice-cooked pork 回锅肉	Chinese food (estimate)	330	12.0	6.0	29.0	250	1 plate
+c40	Red-braised pork belly 红烧肉	Chinese food (estimate)	450	9.0	8.0	42.0	150	1 serving
+c41	Fish-flavoured shredded pork 鱼香肉丝	Chinese food (estimate)	180	10.0	10.0	11.0	250	1 plate
+c42	Shredded pork with green peppers 青椒肉丝	Chinese food (estimate)	150	11.0	5.0	9.5	250	1 plate
+c43	Hot and sour shredded potato 酸辣土豆丝	Chinese food (estimate)	110	1.8	14.0	5.5	200	1 plate
+c44	Stir-fried greens 清炒青菜	Chinese food (estimate)	50	1.5	3.5	3.5	200	1 plate
+c45	Dry-fried green beans 干煸四季豆	Chinese food (estimate)	120	3.0	9.0	8.5	200	1 plate
+c46	Fish-flavoured eggplant 鱼香茄子	Chinese food (estimate)	140	1.5	10.0	11.0	250	1 plate
+c47	Smashed cucumber salad 拍黄瓜	Chinese food (estimate)	45	1.0	4.0	3.0	150	1 plate
+c48	Beef with broccoli 西兰花炒牛肉	Chinese food (estimate)	120	11.0	5.0	6.0	250	1 plate
+c49	Cumin lamb 孜然羊肉	Chinese food (estimate)	230	18.0	5.0	15.0	200	1 plate
+c50	Sichuan spicy chicken 辣子鸡	Chinese food (estimate)	300	20.0	8.0	21.0	200	1 plate
+c51	Steamed fish 清蒸鱼	Chinese food (estimate)	110	18.0	1.5	3.5	200	1 serving
+c52	Boiled fish in chili oil 水煮鱼	Chinese food (estimate)	150	13.0	2.5	10.0	400	1 bowl
+c53	Malatang 麻辣烫	Chinese food (estimate)	70	4.0	6.0	3.5	500	1 bowl
+c54	Hot pot fatty beef slices 火锅肥牛	Chinese food (estimate)	250	16.0	0.0	20.0	150	1 plate
+c55	Lamb skewers 羊肉串	Chinese food (estimate)	250	20.0	3.0	17.0	100	5 skewers
+c56	Peking duck 北京烤鸭	Chinese food (estimate)	436	16.6	6.0	38.4	150	1 serving
+c57	Char siu pork 叉烧	Chinese food (estimate)	280	20.0	15.0	15.0	150	1 serving
+c58	White cut chicken 白切鸡	Chinese food (estimate)	200	20.0	0.5	13.0	150	1 serving
+c59	Spiced braised beef 酱牛肉	Chinese food (estimate)	246	31.4	3.2	11.9	100	1 serving
+c60	Chinese sausage 腊肠	Chinese food (estimate)	480	18.0	15.0	39.0	50	1 sausage
+c61	Spring roll, fried 春卷	Chinese food (estimate)	300	6.0	30.0	17.0	50	1 roll
+c62	Shumai 烧卖	Chinese food (estimate)	200	8.0	22.0	9.0	120	4 pieces
+c63	Shrimp dumplings (har gow) 虾饺	Chinese food (estimate)	160	7.0	20.0	5.5	100	4 pieces
+c64	Pork zongzi 肉粽	Chinese food (estimate)	230	6.5	32.0	8.5	180	1 zongzi
+c65	Sesame tangyuan 黑芝麻汤圆	Chinese food (estimate)	310	4.5	45.0	12.0	100	5 pieces
+c66	Mooncake 月饼	Chinese food (estimate)	420	7.0	58.0	18.0	100	1 mooncake
+c67	Egg tart 蛋挞	Chinese food (estimate)	375	6.0	37.0	22.0	60	1 tart
+c68	Braised pork rice (lu rou fan) 卤肉饭	Chinese food (estimate)	190	6.5	23.0	8.0	350	1 bowl
+c69	Claypot rice 煲仔饭	Chinese food (estimate)	180	7.0	25.0	6.0	450	1 pot
+c70	Hot and sour soup 酸辣汤	Chinese food (estimate)	40	2.5	4.5	1.5	300	1 bowl
+c71	Seaweed egg drop soup 紫菜蛋花汤	Chinese food (estimate)	25	2.0	1.5	1.2	300	1 bowl
+c72	Pork rib soup 排骨汤	Chinese food (estimate)	60	5.0	1.0	4.0	300	1 bowl
+c73	Bubble milk tea 珍珠奶茶	Chinese food (estimate)	70	0.7	13.0	1.8	500	1 cup
+c74	Rice cake (nian gao) 年糕	Chinese food (estimate)	154	3.3	34.7	0.6	150	1 serving

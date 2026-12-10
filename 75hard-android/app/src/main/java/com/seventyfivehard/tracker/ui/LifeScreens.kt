@@ -207,7 +207,7 @@ private fun UrgeChart(data: AppData, today: LocalDate) {
 @Composable
 fun MoreScreen(data: AppData, today: LocalDate, modifier: Modifier = Modifier) {
     val nav = LocalNav.current
-    TabPage("More", modifier, subtitle = "Everything else") {
+    DetailScreen("More", modifier, subtitle = "Everything else") {
         SectionLabel("Track")
         Panel(padding = 8.dp) {
             val challengeLine = data.challenge.current?.let { "Attempt #${it.number} running" } ?: "Not running · start or look back"
@@ -227,6 +227,9 @@ fun MoreScreen(data: AppData, today: LocalDate, modifier: Modifier = Modifier) {
         Panel(padding = 8.dp) {
             ListRow("Training program", subtitle = programLine(data, today), icon = Icons.Filled.FitnessCenter,
                 tint = MaterialTheme.colorScheme.primary, onClick = { nav.push(Routes.PROGRAM) })
+            RowDivider()
+            ListRow("Food targets and AI", subtitle = "Calories, protein, OpenRouter key", icon = Icons.Filled.Restaurant,
+                tint = Palette.Reading, onClick = { nav.push(Routes.FOOD_SETTINGS) })
             RowDivider()
             ListRow("Business milestones", subtitle = "${data.milestones.count { it.doneDate == null }} open · ${data.milestones.count { it.doneDate != null }} done",
                 icon = Icons.Filled.Flag, tint = MaterialTheme.tones.warning, onClick = { nav.push(Routes.MILESTONES) })

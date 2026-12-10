@@ -1,0 +1,7 @@
+Food database (assets/foods/foods.tsv)
+
+- USDA FoodData Central, Foundation Foods and SR Legacy. U.S. Department of Agriculture,
+  Agricultural Research Service. Public domain (CC0). https://fdc.nal.usda.gov
+  Taken from the compact export in github.com/vishveshshah1/macrosnap (MIT licence).
+- Common Chinese dishes: approximate values per 100 g, compiled for BaxMax. Recipes vary;
+  treat these as estimates.
