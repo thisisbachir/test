@@ -372,5 +372,5 @@ data class NutritionData(
     val manualKcal: Int? = null,
     val manualProtein: Int? = null,
     /** OpenRouter model id used for meal scans. The API key is stored separately and never backed up. */
-    val aiModel: String = "google/gemini-2.5-flash",
+    val aiModel: String = "qwen/qwen3-vl-235b-a22b-instruct",
 )

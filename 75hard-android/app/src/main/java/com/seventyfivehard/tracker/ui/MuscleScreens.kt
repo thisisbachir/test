@@ -118,7 +118,8 @@ fun MuscleCard(data: AppData, today: LocalDate) {
         BodyMap(ratios, Modifier.fillMaxWidth().padding(horizontal = 24.dp))
         Spacer(Modifier.height(8.dp))
         Text(
-            if (behind.isEmpty()) "Every muscle got its planned work this week." else "${Muscle.entries.size - behind.size} of ${Muscle.entries.size} muscle groups done for the week",
+            if (behind.isEmpty()) "Every muscle got its planned work this week." else
+                "${fmtSets(Muscle.entries.sumOf { done[it] ?: 0.0 })} of ${fmtSets(Muscle.entries.sumOf { planned[it] ?: 0.0 })} planned sets done so far this week",
             style = MaterialTheme.typography.bodyMedium,
         )
         Text("Tap for sets per muscle", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

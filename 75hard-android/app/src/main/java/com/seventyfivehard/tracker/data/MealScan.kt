@@ -42,9 +42,9 @@ object MealScan {
 
     /** Starting points; exact names change over time, so the model field stays editable. */
     val presets = listOf(
+        Preset("qwen/qwen3-vl-235b-a22b-instruct", "Qwen3 VL", "Recommended: accurate, knows Chinese dishes, about \$0.001 a scan"),
         Preset("google/gemini-2.5-flash", "Gemini Flash", "Fast and cheap, good with food photos"),
         Preset("anthropic/claude-sonnet-4.5", "Claude Sonnet", "Careful estimates, costs more"),
-        Preset("qwen/qwen2.5-vl-72b-instruct", "Qwen VL", "Knows Chinese dishes well"),
         Preset("openai/gpt-4o-mini", "GPT-4o mini", "Cheap all-rounder"),
     )
 
