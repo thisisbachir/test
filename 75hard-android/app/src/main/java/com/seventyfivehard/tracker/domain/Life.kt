@@ -90,13 +90,15 @@ object Life {
         val retentionResets: Int,
         val weightChange: Double?,
         val latestWeight: Double?,
+        val gymTarget: Int = 4,
+        val postureOn: Boolean = true,
+        val pelvicOn: Boolean = true,
     ) {
-        val gymTarget = 4
         val checklist: List<Pair<String, Boolean>>
             get() = listOfNotNull(
-                "4 gym sessions done ($gymSessions/4)" to (gymSessions >= gymTarget),
-                "Posture routine on 2+ off days ($postureOffDays)" to (postureOffDays >= 2),
-                "Pelvic floor every day ($pelvicDays/$daysCounted)" to (daysCounted > 0 && pelvicDays >= daysCounted),
+                "$gymTarget gym sessions done ($gymSessions/$gymTarget)" to (gymSessions >= gymTarget),
+                if (postureOn) "Posture routine on 2+ off days ($postureOffDays)" to (postureOffDays >= 2) else null,
+                if (pelvicOn) "Pelvic floor every day ($pelvicDays/$daysCounted)" to (daysCounted > 0 && pelvicDays >= daysCounted) else null,
                 "At least 1 lift went up ($liftsUp)" to (liftsUp >= 1),
                 sleepNights?.let { "7+ hours sleep most nights ($it/$daysCounted)" to (it * 2 > daysCounted) },
             )
@@ -105,7 +107,7 @@ object Life {
     fun weekSummary(d: AppData, monday: LocalDate, today: LocalDate): WeekSummary {
         val sunday = monday.plusDays(6)
         val days = (0..6).map { monday.plusDays(it.toLong()) }.filter { !it.isAfter(today) }
-        val offDays = days.filter { Training.plan(d.training, it) !is PlanDay.Gym }
+        val offDays = days.filter { Training.plan(d.training, it, today) !is PlanDay.Gym }
         val sleep = d.habits.list.firstOrNull { it.id == "sleep" && !it.archived }
         val scores = days.map { habitScore(d, it) }
         val doneTotal = scores.sumOf { it.first }
@@ -114,8 +116,12 @@ object Life {
         val weightsIn = d.weighIns.filterKeys { LocalDate.parse(it).let { x -> !x.isBefore(monday) && !x.isAfter(sunday) } }.toSortedMap()
         val latest = weightsIn.values.lastOrNull()
         val previous = weightsBefore.values.lastOrNull()
+        val plan = com.seventyfivehard.tracker.program.Plans.active(d.training)
         return WeekSummary(
             monday = monday,
+            gymTarget = Training.sessionsPerWeek(d.training),
+            postureOn = plan.postureWarmup,
+            pelvicOn = plan.pelvicCooldown,
             gymSessions = Training.finishedSessions(d.training, monday, sunday).map { it.date }.distinct().size,
             postureOffDays = offDays.count { it.toString() in d.training.posture },
             pelvicDays = days.count { Training.pelvicSets(d.training, it) >= 1 },

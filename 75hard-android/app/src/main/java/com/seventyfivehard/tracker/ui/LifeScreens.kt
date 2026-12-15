@@ -52,11 +52,11 @@ fun LifeProgressScreen(data: AppData, today: LocalDate, modifier: Modifier = Mod
         SectionLabel("This week", action = "Review", onAction = { nav.push(Routes.review(monday)) })
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile("${week.habitPercent}%", "habits done", Modifier.weight(1f), accent = MaterialTheme.tones.successText)
-            StatTile("${week.gymSessions}/4", "workouts", Modifier.weight(1f), accent = MaterialTheme.colorScheme.primary)
+            StatTile("${week.gymSessions}/${week.gymTarget}", "workouts", Modifier.weight(1f), accent = MaterialTheme.colorScheme.primary)
             StatTile("$pagesWeek", "pages read", Modifier.weight(1f), accent = MaterialTheme.tones.warningText)
         }
 
-        SectionLabel("12-week chain")
+        SectionLabel("${com.seventyfivehard.tracker.program.Plans.active(data.training).weeks ?: 12}-week chain")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             rows.forEach { r ->
                 FilterChip(
