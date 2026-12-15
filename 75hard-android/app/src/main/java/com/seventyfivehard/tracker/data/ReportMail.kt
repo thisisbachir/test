@@ -68,6 +68,18 @@ class ImapClient(
             .mapNotNull { it.toLongOrNull() }.sorted()
     }
 
+    /** The From header of each message, read without opening the message. */
+    fun fromHeaders(uids: List<Long>): Map<Long, String> = uids.chunked(100).flatMap { chunk ->
+        val r = command("UID FETCH ${chunk.joinToString(",")} (UID BODY.PEEK[HEADER.FIELDS (FROM)])")
+        if (!r.ok) return@flatMap emptyList()
+        r.literalAt.zip(r.literals).mapNotNull { (at, bytes) ->
+            // Servers put UID before or after the header literal.
+            val uid = listOfNotNull(r.lines.getOrNull(at), r.lines.getOrNull(at + 1))
+                .firstNotNullOfOrNull { Regex("UID (\\d+)").find(it)?.groupValues?.get(1)?.toLong() }
+            uid?.let { it to bytes.toString(Charsets.UTF_8) }
+        }
+    }.toMap()
+
     /** The first [maxBytes] of a message, raw, without marking it read. */
     fun fetch(uid: Long, maxBytes: Int = 300_000): ByteArray? {
         val r = command("UID FETCH $uid BODY.PEEK[]<0.$maxBytes>")
@@ -86,7 +98,8 @@ class ImapClient(
         }
     }
 
-    private class Response(val ok: Boolean, val lines: List<String>, val literals: List<ByteArray>)
+    /** [literalAt]: index in [lines] of the line each literal followed. */
+    private class Response(val ok: Boolean, val lines: List<String>, val literals: List<ByteArray>, val literalAt: List<Int>)
 
     private fun command(cmd: String): Response {
         val t = "a${++tag}"
@@ -94,16 +107,18 @@ class ImapClient(
         output.flush()
         val lines = mutableListOf<String>()
         val literals = mutableListOf<ByteArray>()
+        val literalAt = mutableListOf<Int>()
         while (true) {
             val line = readLine()
             val lit = Regex("\\{(\\d+)}$").find(line)?.groupValues?.get(1)?.toInt()
             if (lit != null) {
-                literals += readBytes(lit)
+                literalAt += lines.size
                 lines += line
+                literals += readBytes(lit)
                 continue
             }
             if (line.startsWith("$t ")) {
-                return Response(line.substring(t.length + 1).startsWith("OK"), lines, literals)
+                return Response(line.substring(t.length + 1).startsWith("OK"), lines, literals, literalAt)
             }
             lines += line
         }
@@ -163,7 +178,7 @@ object ReportMail {
         }
         return pieces.flatMap { p ->
             val clean = p.replace("&amp;", "&").replace("&#38;", "&").replace("&#x26;", "&")
-            Regex("https?://[A-Za-z0-9.-]*youjiuhealth\\.com/[^\\s\"'<>]+").findAll(clean).mapNotNull { Youjiu.parseLink(it.value) }.toList()
+            Regex("https?://[A-Za-z0-9.-]*youjiuhealth\\.com/[^\\s\"'<>()\\[\\]]+").findAll(clean).mapNotNull { Youjiu.parseLink(it.value) }.toList()
         }.distinctBy { it.id }
     }
 
@@ -186,6 +201,9 @@ object ReportMail {
 
     private fun Char.isHex() = this in '0'..'9' || this in 'A'..'F' || this in 'a'..'f'
 
+    /** Who sends the reports. Only their emails are opened; for others only the From line is read. */
+    val SENDERS = listOf("youjoyhealth.com", "youjiuhealth.com")
+
     data class Found(val links: List<Youjiu.Link>, val uidValidity: Long, val lastUid: Long)
 
     /**
@@ -198,7 +216,9 @@ object ReportMail {
         val validity = client.examine()
         val floor = if (validity == uidValidity) afterUid else 0L
         val uids = client.searchSince(since).filter { it > floor }
-        val links = uids.takeLast(maxMessages).reversed().flatMap { uid -> client.fetch(uid)?.let(::linksIn).orEmpty() }
+        val from = client.fromHeaders(uids.takeLast(500))
+        val reports = uids.filter { uid -> from[uid]?.lowercase()?.let { f -> SENDERS.any { it in f } } == true }
+        val links = reports.takeLast(maxMessages).reversed().flatMap { uid -> client.fetch(uid)?.let(::linksIn).orEmpty() }
         return Found(links.distinctBy { it.id }, validity, maxOf(floor, uids.maxOrNull() ?: floor))
     }
 }

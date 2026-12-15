@@ -31,7 +31,10 @@ object Youjiu {
 
     /** Finds a report link in any text (an email, a share), or null. */
     fun parseLink(text: String): Link? {
-        val raw = Regex("https?://[A-Za-z0-9.-]*youjiuhealth\\.com/\\S+").find(text)?.value ?: return null
+        // Stop at spaces, quotes and brackets: links often sit inside (markdown) or <a href="...">.
+        val raw = Regex("https?://[A-Za-z0-9.-]*youjiuhealth\\.com/[^\\s\"'<>()\\[\\]]+").findAll(text)
+            .map { it.value.trimEnd('.', ',', ';') }
+            .firstOrNull { it.contains("id=") && it.contains("token=") } ?: return null
         val host = try { URI(raw.substringBefore('#').substringBefore('?')).host } catch (e: Exception) { null } ?: return null
         // The parameters sit after the # (a single-page app), sometimes also before it.
         val query = raw.substringAfter('?', "").replace('#', '&')

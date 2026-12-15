@@ -442,7 +442,8 @@ private fun ReportMailPanel(vm: TrackerViewModel) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
         } else {
             Text(
-                "BaxMax reads your inbox only to find report links, and keeps nothing else. It needs an authorization code, " +
+                "BaxMax looks only at who new emails are from and opens just the reports from service@youjoyhealth.com. " +
+                    "Nothing else is read or kept. It needs an authorization code, " +
                     "not your password. In QQ Mail: Settings → Account → POP3/IMAP/SMTP service → turn on IMAP/SMTP → Generate authorization code.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
             )
