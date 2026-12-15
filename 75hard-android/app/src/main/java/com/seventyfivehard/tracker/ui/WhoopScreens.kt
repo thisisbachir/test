@@ -245,7 +245,7 @@ private fun WhoopDayRow(date: LocalDate, day: WhoopDay) {
                     day.sleepHours?.let { "Sleep ${fmtHours(it)}" },
                     day.hrv?.let { "HRV ${it.toInt()}" },
                     day.strain?.let { "Strain ${"%.1f".format(it)}" },
-                    day.workouts.takeIf { it.isNotEmpty() }?.joinToString { it.sport.replaceFirstChar { c -> c.uppercase() } },
+                    day.workouts.takeIf { it.isNotEmpty() }?.joinToString { (if (com.seventyfivehard.tracker.data.Whoop.isFootball(it.sport)) "football" else it.sport).replaceFirstChar { c -> c.uppercase() } },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

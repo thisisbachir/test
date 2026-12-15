@@ -91,35 +91,12 @@ private fun deltaText(delta: Double, decimals: Int): String =
 @Composable
 fun BodyScansScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Modifier) {
     val nav = LocalNav.current
-    val busy by vm.scanBusy.collectAsStateWithLifecycle()
-    val clipboard = LocalClipboardManager.current
-    var link by remember { mutableStateOf("") }
     val scans = data.bodyScans.sortedBy { it.time }
     DetailScreen("Body scans", modifier, subtitle = if (scans.isEmpty()) "From your Youjiu scanner reports" else "${scans.size} scans") {
-        Spacer(Modifier.height(8.dp))
-        Panel {
-            Text("Add a scan", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "In the report email, long-press the report link and share it to BaxMax. Or copy the link and tap Paste. " +
-                    "The report is read in English; only the measurements are kept, not your email or the link.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
-            )
-            OutlinedTextField(link, { link = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Report link") },
-                trailingIcon = {
-                    TextButton(onClick = { clipboard.getText()?.text?.let { link = it } }) { Text("Paste") }
-                })
-            Spacer(Modifier.height(10.dp))
-            BigButton(if (busy) "Reading the report…" else "Import scan", { vm.importBodyScan(link); link = "" }, Modifier.fillMaxWidth(),
-                icon = Icons.Filled.Download, enabled = !busy && link.contains("youjiuhealth"))
-        }
-
-        Spacer(Modifier.height(10.dp))
-        ReportMailPanel(vm)
-
         val latest = scans.lastOrNull()
         if (latest == null) {
+            Spacer(Modifier.height(8.dp))
+            AddScanPanels(vm)
             Text("Each report also brings in your earlier scans, so one link fills your history.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
             return@DetailScreen
@@ -185,7 +162,38 @@ fun BodyScansScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Mo
                 if (i < list.lastIndex) RowDivider(inset = 62.dp)
             }
         }
+
+        SectionLabel("Add scans")
+        AddScanPanels(vm)
     }
+}
+
+
+@Composable
+private fun AddScanPanels(vm: TrackerViewModel) {
+    val busy by vm.scanBusy.collectAsStateWithLifecycle()
+    val clipboard = LocalClipboardManager.current
+    var link by remember { mutableStateOf("") }
+    Panel {
+        Text("Add a scan", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "In the report email, long-press the report link and share it to BaxMax. Or copy the link and tap Paste. " +
+                "The report is read in English; only the measurements are kept, not your email or the link.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+        )
+        OutlinedTextField(link, { link = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Report link") },
+            trailingIcon = {
+                TextButton(onClick = { clipboard.getText()?.text?.let { link = it } }) { Text("Paste") }
+            })
+        Spacer(Modifier.height(10.dp))
+        BigButton(if (busy) "Reading the report…" else "Import scan", { vm.importBodyScan(link); link = "" }, Modifier.fillMaxWidth(),
+            icon = Icons.Filled.Download, enabled = !busy && link.contains("youjiuhealth"))
+    }
+
+    Spacer(Modifier.height(10.dp))
+    ReportMailPanel(vm)
 }
 
 /** The headline numbers of a scan, with the change since the scan before. */
@@ -195,7 +203,7 @@ fun LatestScanCard(data: AppData, s: BodyScan, onClick: () -> Unit) {
     Panel(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(scanDate(s), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            s.score?.let { Badge("Score $it") }
+            s.score?.let { Badge("Score $it/100") }
         }
         Spacer(Modifier.height(10.dp))
         val shown = listOf(metrics[1], metrics[3], metrics[0], metrics[6])
@@ -234,7 +242,7 @@ fun BodyScanScreen(vm: TrackerViewModel, data: AppData, scanId: Long, modifier: 
     DetailScreen(
         scanDate(s),
         modifier,
-        subtitle = listOfNotNull("Body scan", s.score?.let { "score $it" }).joinToString(" · "),
+        subtitle = listOfNotNull("Body scan", s.score?.let { "scanner score $it/100" }).joinToString(" · "),
         actions = {
             IconButton(onClick = { deleting = true }) { Icon(Icons.Filled.DeleteOutline, "Delete scan", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         },

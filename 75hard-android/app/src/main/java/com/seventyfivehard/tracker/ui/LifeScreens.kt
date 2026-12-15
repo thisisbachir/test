@@ -126,7 +126,8 @@ fun LifeProgressScreen(data: AppData, today: LocalDate, modifier: Modifier = Mod
         SectionLabel("Weekly reviews")
         Panel {
             val thisMonday = Life.weekStart(today)
-            (0..5).map { thisMonday.minusWeeks(it.toLong()) }.forEach { monday ->
+            val firstWeek = Life.weekStart(Training.start(data.training))
+            (0..5).map { thisMonday.minusWeeks(it.toLong()) }.filter { !it.isBefore(firstWeek) }.forEach { monday ->
                 val review = data.reviews[monday.toString()]
                 Row(
                     Modifier.fillMaxWidth().clickable { nav.push(Routes.review(monday)) }.padding(vertical = 8.dp),
@@ -197,7 +198,8 @@ private fun ChainGrid(data: AppData, row: Life.ChainRow, today: LocalDate) {
                 }
             }
         }
-        Text("Green dot = football day. Brighter = more done.", style = MaterialTheme.typography.bodySmall,
+        Text("Brighter = more done. Green dot = football day." +
+            (com.seventyfivehard.tracker.program.Plans.active(data.training).deloadWeek?.let { " Orange W$it = deload week (lighter)." } ?: ""), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
     }
 }
@@ -284,6 +286,9 @@ fun HabitsScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Modif
                                 habit.archived -> "Archived"
                                 habit.kind == HabitKind.AUTO_TRAINING -> "Automatic: training"
                                 habit.kind == HabitKind.AUTO_PELVIC -> "Automatic: pelvic floor"
+                                habit.id == "read" -> "Ticks itself at your daily page goal, or tick by hand"
+                                habit.id == "nutrition" -> "Ticks itself when you hit your food targets, or tick by hand"
+                                habit.id == "sleep" -> if (data.whoop.connected) "Ticks itself from WHOOP (7+ hours), or tick by hand" else "Tick by hand (WHOOP can tick it)"
                                 else -> "Tick by hand"
                             },
                             style = MaterialTheme.typography.bodySmall,

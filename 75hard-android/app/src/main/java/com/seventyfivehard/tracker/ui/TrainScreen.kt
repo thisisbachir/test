@@ -41,6 +41,10 @@ fun formatVolume(kg: Double): String = when {
     else -> "%,d kg".format(kg.roundToInt())
 }
 
+/** Weight lifted for a small tile: the number, and a label carrying the unit. */
+fun volumeTile(kg: Double): Pair<String, String> =
+    if (kg >= 10_000) "%.1f".format(kg / 1000) to "tonnes lifted" else "%,d".format(kg.roundToInt()) to "kg lifted"
+
 fun formatMinutes(min: Int?): String = when {
     min == null -> "–"
     min >= 60 -> "${min / 60} h ${min % 60} min"
@@ -73,7 +77,7 @@ fun TrainScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
         SectionLabel("This week")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile("${week.size}/${Training.sessionsPerWeek(t)}", "workouts", Modifier.weight(1f))
-            StatTile(formatVolume(week.sumOf { Training.volume(it) }), "lifted", Modifier.weight(1f))
+            volumeTile(week.sumOf { Training.volume(it) }).let { (v, l) -> StatTile(v, l, Modifier.weight(1f)) }
             val streak = remember(t.sessions, today) { Training.weekStreak(t, today) }
             StatTile("$streak", if (streak == 1) "week streak" else "weeks in a row", Modifier.weight(1f))
         }
@@ -341,7 +345,7 @@ fun WorkoutSummaryScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, m
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile(formatMinutes(Training.minutes(s, System.currentTimeMillis())), "duration", Modifier.weight(1f))
-            StatTile(formatVolume(Training.volume(s)), "lifted", Modifier.weight(1f))
+            volumeTile(Training.volume(s)).let { (v, l) -> StatTile(v, l, Modifier.weight(1f)) }
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

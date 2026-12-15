@@ -163,7 +163,7 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
                 TextButton(onClick = { page -= 1 }, enabled = page > 0) {
                     Icon(Icons.Filled.ChevronLeft, null); Text("Prev")
                 }
-                Text("${page + 1} / ${steps.size}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                Text("Step ${page + 1} of ${steps.size}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 TextButton(onClick = { page += 1 }, enabled = page < steps.lastIndex) {
                     Text("Next"); Icon(Icons.Filled.ChevronRight, null)

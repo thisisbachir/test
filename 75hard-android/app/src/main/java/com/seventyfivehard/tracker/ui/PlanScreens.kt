@@ -387,7 +387,7 @@ private fun itemLine(item: RoutineItem): String {
     val reps = if (item.repsMin == item.repsMax) "${item.repsMin}$unit" else "${item.repsMin}-${item.repsMax}$unit"
     return listOfNotNull(
         "${item.sets} × $reps" + if (item.perSide) " each side" else "",
-        if (item.supersetWithNext) "superset with next" else "${item.restSec} s rest",
+        if (item.supersetWithNext) "superset with next" else "rest " + (if (item.restSec >= 60) "%d:%02d".format(item.restSec / 60, item.restSec % 60) else "${item.restSec} s"),
     ).joinToString(" · ")
 }
 
@@ -499,7 +499,7 @@ private fun ItemSheet(
                 val step = if (item.seconds) 5 else 1
                 onChange { it.copy(repsMax = (it.repsMax + d * step).coerceIn(it.repsMin, 600)) }
             }
-            NumberRow("Rest", "${item.restSec} s") { d -> onChange { it.copy(restSec = (it.restSec + d * 15).coerceIn(0, 600)) } }
+            NumberRow("Rest", if (item.restSec >= 60) "%d:%02d".format(item.restSec / 60, item.restSec % 60) else "${item.restSec} s") { d -> onChange { it.copy(restSec = (it.restSec + d * 15).coerceIn(0, 600)) } }
             SwitchRow("Timed", "Count seconds instead of reps (planks, holds).", item.seconds) { on ->
                 onChange { it.copy(seconds = on, repsMin = if (on) 30 else 8, repsMax = if (on) 45 else 12) }
             }
@@ -635,7 +635,6 @@ fun ExerciseLibraryScreen(vm: TrackerViewModel, data: AppData, pickFor: String, 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(entryLine(e), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (e.custom) { Spacer(Modifier.width(6.dp)); Badge("Yours", MaterialTheme.tones.info) }
-                            if (e.curated) { Spacer(Modifier.width(6.dp)); Badge("BaxMax") }
                             if (inIt) { Spacer(Modifier.width(6.dp)); Badge("Added", MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                     }

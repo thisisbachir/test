@@ -149,7 +149,7 @@ fun MuscleMapScreen(data: AppData, today: LocalDate, modifier: Modifier = Modifi
     DetailScreen("Muscles", modifier, subtitle = if (recovery) "What's recovering, ready, or waiting for work" else "Sets done vs the program's plan, Monday to Sunday") {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
             SegmentedButton(selected = !recovery, onClick = { recovery = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("This week") }
-            SegmentedButton(selected = recovery, onClick = { recovery = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Recovery") }
+            SegmentedButton(selected = recovery, onClick = { recovery = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Rested?") }
         }
         if (recovery) {
             RecoveryView(data, today)

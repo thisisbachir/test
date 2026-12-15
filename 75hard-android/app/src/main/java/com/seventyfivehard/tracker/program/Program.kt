@@ -123,10 +123,10 @@ object Program {
             listOf(
                 Exercise("bench_press", "Barbell bench press", 4, 6, 8, 150, Lift.UPPER, barbell = true),
                 Exercise("chest_supported_row", "Chest-supported row", 4, 8, 10, 120, Lift.UPPER),
-                Exercise("db_shoulder_press", "Seated DB shoulder press", 3, 8, 10, 90, Lift.UPPER),
+                Exercise("db_shoulder_press", "Seated dumbbell shoulder press", 3, 8, 10, 90, Lift.UPPER),
                 Exercise("lat_pulldown", "Lat pulldown", 3, 10, 12, 90, Lift.UPPER),
                 Exercise("face_pull", "Face pull", 3, 15, 15, 60, Lift.UPPER),
-                Exercise("db_curl", "DB curl", 2, 10, 12, 0, Lift.UPPER, supersetWithNext = true),
+                Exercise("db_curl", "Dumbbell curl", 2, 10, 12, 0, Lift.UPPER, supersetWithNext = true),
                 Exercise("triceps_pushdown", "Triceps pushdown", 2, 10, 12, 60, Lift.UPPER),
                 deadHang,
             ),
@@ -154,8 +154,8 @@ object Program {
             listOf(
                 Exercise("pull_up", "Pull-up (assisted allowed)", 4, 6, 10, 120, Lift.UPPER,
                     cue = "Log assistance as negative kg, e.g. -20"),
-                Exercise("incline_db_press", "Incline DB press", 4, 8, 10, 120, Lift.UPPER),
-                Exercise("one_arm_db_row", "One-arm DB row", 3, 10, 10, 90, Lift.UPPER, perSide = true),
+                Exercise("incline_db_press", "Incline dumbbell press", 4, 8, 10, 120, Lift.UPPER),
+                Exercise("one_arm_db_row", "One-arm dumbbell row", 3, 10, 10, 90, Lift.UPPER, perSide = true),
                 Exercise("cable_lateral_raise", "Cable lateral raise", 3, 12, 15, 60, Lift.UPPER),
                 Exercise("reverse_fly", "Reverse fly", 3, 15, 15, 60, Lift.UPPER),
                 Exercise("hammer_curl", "Hammer curl", 2, 12, 12, 0, Lift.UPPER, supersetWithNext = true),

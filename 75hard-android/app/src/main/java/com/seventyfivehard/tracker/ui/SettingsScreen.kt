@@ -124,7 +124,8 @@ fun SettingsScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Mod
             },
         )
         Text(
-            "Everything stays on this phone: no account, no internet permission, excluded from cloud backups.",
+            "No account. Your data stays on this phone unless you turn something on: WHOOP, AI meal scans and the coach (your OpenRouter key), " +
+                "report emails, and cloud backup to your own site (encrypted first). Android's own cloud backup never gets it.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 4.dp),
