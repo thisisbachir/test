@@ -6,6 +6,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -232,7 +233,8 @@ fun PelvicTimerScreen(vm: TrackerViewModel, data: AppData, date: LocalDate, modi
             repeat(Program.PELVIC_SETS_MAX) { i ->
                 Box(
                     Modifier.padding(end = 6.dp).size(12.dp).clip(CircleShape)
-                        .background(if (i < setsToday) MaterialTheme.tones.success else MaterialTheme.colorScheme.surfaceContainerHighest),
+                        .background(if (i < setsToday) MaterialTheme.tones.success else Color.Transparent)
+                        .border(1.5.dp, if (i < setsToday) MaterialTheme.tones.success else MaterialTheme.colorScheme.outline, CircleShape),
                 )
             }
             Spacer(Modifier.width(6.dp))
@@ -268,9 +270,12 @@ fun PelvicTimerScreen(vm: TrackerViewModel, data: AppData, date: LocalDate, modi
             if (setsToday > 0) TextButton(onClick = { vm.addPelvicSet(date, -1) }) { Text("Undo one") }
         }
 
-        SectionLabel("From The Multi-Orgasmic Man")
+        val discreet = data.retention.discreet
+        var showPractices by remember { mutableStateOf(!discreet) }
+        SectionLabel(if (discreet) "More practices" else "From The Multi-Orgasmic Man",
+            action = if (discreet) (if (showPractices) "Hide" else "Show") else null, onAction = { showPractices = !showPractices })
         val doneToday = data.training.practices[date.toString()].orEmpty()
-        Panel(padding = 8.dp) {
+        if (showPractices) Panel(padding = 8.dp) {
             Practices.book.forEachIndexed { i, p ->
                 ListRow(
                     p.title,

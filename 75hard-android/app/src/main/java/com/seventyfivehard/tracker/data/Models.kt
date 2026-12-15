@@ -210,7 +210,8 @@ data class RetentionDay(
 data class RetentionData(
     val enabled: Boolean = true,
     val label: String = "Retention",
-    val discreet: Boolean = false,
+    /** Hides the name and numbers (and the book practices) until you tap. On unless you turn it off. */
+    val discreet: Boolean = true,
     val periods: List<RetentionPeriod> = listOf(RetentionPeriod(start = "2026-11-22")),
     val daily: Map<String, RetentionDay> = emptyMap(),
 )

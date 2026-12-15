@@ -65,6 +65,7 @@ fun TrainScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
     ) {
         Spacer(Modifier.height(12.dp))
         WeekStrip(vm, data, today)
+        RotationPreview(data, today)
 
         SectionLabel("Today")
         UpNextCard(vm, data, today)
@@ -136,7 +137,7 @@ fun TrainScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
                 trailing = { if (key in t.posture) CheckDot(true) else Chevron() }, modifier = Modifier.padding(horizontal = 8.dp))
             RowDivider(inset = 62.dp)
             val sets = Training.pelvicSets(t, today)
-            ListRow("Pelvic floor", subtitle = "$sets of ${Program.PELVIC_SETS_TARGET} sets today · plus practices from the book",
+            ListRow("Pelvic floor", subtitle = "$sets of ${Program.PELVIC_SETS_TARGET} sets today · plus breathing practices",
                 icon = Icons.Filled.Timer, tint = MaterialTheme.tones.info, onClick = { nav.push(Routes.pelvic(today)) },
                 trailing = { if (sets >= Program.PELVIC_SETS_TARGET) CheckDot(true) else Chevron() }, modifier = Modifier.padding(horizontal = 8.dp))
         }
@@ -411,6 +412,26 @@ fun WorkoutSummaryScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, m
             Icon(Icons.Filled.EditCalendar, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Move to another date")
         }
     }
+}
+
+/** Rotation plans have no fixed days: say what comes next instead. */
+@Composable
+private fun RotationPreview(data: AppData, today: LocalDate) {
+    val t = data.training
+    val plan = Plans.active(t)
+    if (plan.mode != com.seventyfivehard.tracker.data.ScheduleMode.ROTATION) return
+    val order = plan.rotation.filter { id -> plan.routines.any { it.id == id } }
+    if (order.isEmpty()) return
+    // The next one after everything finished up to and including today.
+    val first = Training.nextInRotation(t, today.plusDays(1)) ?: order.first()
+    val start = order.indexOf(first).coerceAtLeast(0)
+    val upcoming = (0 until minOf(3, order.size)).map { Plans.routineName(t, order[(start + it) % order.size]) }
+    Text(
+        "Up next: " + upcoming.joinToString(", then ") + ". Train on any day; nothing gets skipped.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp),
+    )
 }
 
 /** Monday to Sunday at a glance: what's planned and what's done. Tap a day to open it. */

@@ -133,6 +133,7 @@ fun WhoopScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            TermsButton("What do recovery, HRV, RHR and strain mean?", listOf("recovery", "hrv", "rhr", "strain"))
 
             SectionLabel("How BaxMax uses it")
             Panel(padding = 8.dp) {
@@ -140,7 +141,7 @@ fun WhoopScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
                     vm.updateWhoop { it.copy(lighterOnRed = on) }
                 }
                 Text(
-                    "Also: \"Sleep 7+ hours\" ticks itself from WHOOP sleep, and soccer workouts on WHOOP mark the day as football.",
+                    "Also: \"Sleep 7+ hours\" ticks itself from WHOOP sleep, and football (soccer) workouts on WHOOP mark the day as football.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(8.dp),

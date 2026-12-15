@@ -318,7 +318,7 @@ fun RecordsScreen(data: AppData, modifier: Modifier = Modifier) {
         if (bests.isEmpty()) {
             EmptyState(Icons.Filled.EmojiEvents, "No records yet", "Finish a workout and your best sets show up here.")
         } else {
-            SectionLabel("Best lifts")
+            SectionLabel("Best lifts", info = "1rm")
             Panel(padding = 8.dp) {
                 bests.forEachIndexed { i, b ->
                     val ex = libraryExercise(data.training, b.exerciseId)

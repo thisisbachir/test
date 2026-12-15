@@ -172,13 +172,14 @@ private fun InsightCard(data: AppData, tip: Insight, onAdd: () -> Unit, onDismis
                 }
             }
         }
-        Row(Modifier.padding(top = 6.dp, start = 44.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onDismiss) { Text(if (tip.good) "Got it" else "Dismiss", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (exercises.isNotEmpty()) {
-                TextButton(onClick = onAdd) {
-                    Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Add to a routine")
+                Spacer(Modifier.width(6.dp))
+                FilledTonalButton(onClick = onAdd) {
+                    Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add to a routine")
                 }
             }
-            TextButton(onClick = onDismiss) { Text(if (tip.good) "Got it" else "Dismiss", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

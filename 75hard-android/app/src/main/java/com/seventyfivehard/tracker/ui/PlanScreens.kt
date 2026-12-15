@@ -138,7 +138,10 @@ fun PlanScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: 
                     }, label = { Text(w?.toString() ?: "Open-ended") })
                 }
             }
-            Text("Deload week", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Deload week", style = MaterialTheme.typography.titleSmall)
+                TermInfo("deload")
+            }
             Text("Half the sets and about 60% of the weight, to recover and come back stronger.", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
             @OptIn(ExperimentalLayoutApi::class)
@@ -443,12 +446,18 @@ fun RoutineEditScreen(vm: TrackerViewModel, data: AppData, routineId: String, mo
                         Text(ex.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(itemLine(item), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Column {
-                        IconButton(onClick = { vm.updateRoutine(routineId) { PlanEdit.moveItem(it, i, -1) } }, enabled = i > 0, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.KeyboardArrowUp, "Move ${ex.name} up")
-                        }
-                        IconButton(onClick = { vm.updateRoutine(routineId) { PlanEdit.moveItem(it, i, 1) } }, enabled = i < routine.items.lastIndex, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.KeyboardArrowDown, "Move ${ex.name} down")
+                    var menu by remember(i, item.exerciseId) { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More for ${ex.name}") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Edit sets, reps and rest") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                                onClick = { menu = false; editing = i })
+                            if (i > 0) DropdownMenuItem(text = { Text("Move up") }, leadingIcon = { Icon(Icons.Filled.KeyboardArrowUp, null) },
+                                onClick = { menu = false; vm.updateRoutine(routineId) { PlanEdit.moveItem(it, i, -1) } })
+                            if (i < routine.items.lastIndex) DropdownMenuItem(text = { Text("Move down") }, leadingIcon = { Icon(Icons.Filled.KeyboardArrowDown, null) },
+                                onClick = { menu = false; vm.updateRoutine(routineId) { PlanEdit.moveItem(it, i, 1) } })
+                            DropdownMenuItem(text = { Text("Remove", color = MaterialTheme.tones.danger) }, leadingIcon = { Icon(Icons.Filled.DeleteOutline, null, tint = MaterialTheme.tones.danger) },
+                                onClick = { menu = false; vm.updateRoutine(routineId) { PlanEdit.removeItem(it, i) } })
                         }
                     }
                 }

@@ -352,8 +352,9 @@ fun FoodAddScreen(vm: TrackerViewModel, data: AppData, date: LocalDate, startMea
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AssistChip(onClick = { nav.pop(); nav.push(Routes.foodScan(date, meal)) }, label = { Text("Scan with AI") },
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AssistChip(onClick = { nav.pop(); nav.push(Routes.foodScan(date, meal)) }, label = { Text("Scan meal") },
                 leadingIcon = { Icon(Icons.Filled.PhotoCamera, null, Modifier.size(18.dp)) })
             AssistChip(onClick = { quickAdd = true }, label = { Text("Quick add") }, leadingIcon = { Icon(Icons.Filled.Bolt, null, Modifier.size(18.dp)) })
             AssistChip(onClick = { creating = true }, label = { Text("New food") }, leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(18.dp)) })

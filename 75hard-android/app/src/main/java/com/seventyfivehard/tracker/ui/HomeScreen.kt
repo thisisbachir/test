@@ -71,12 +71,12 @@ fun HomeScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: 
         DaySummary(data, today)
 
         if (data.whoop.connected || data.whoop.days[today.toString()] != null) {
-            SectionLabel("Recovery")
+            SectionLabel("Recovery", info = "recovery")
             WhoopTodayCard(data, today)
         }
 
         SectionLabel("Up next")
-        UpNextCard(vm, data, today)
+        UpNextCard(vm, data, today, showRecovery = !(data.whoop.connected || data.whoop.days[today.toString()] != null))
 
         SectionLabel("Food")
         FoodTodayCard(data, today)
@@ -90,8 +90,7 @@ fun HomeScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: 
             }
         }
 
-        SectionLabel("Quick check-ins")
-        QuickTiles(vm, data, today)
+        ExtraCheckIns(vm, data, today)
 
         data.challenge.current?.let { attempt ->
             SectionLabel("75 Hard")
@@ -114,9 +113,9 @@ fun HomeScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: 
             DayOfWeek.MONDAY -> monday.minusWeeks(1)
             else -> null
         }
-        val next = data.milestones.filter { it.doneDate == null }.minByOrNull { it.targetDate ?: "9999" }
-        if (reviewWeek != null || next != null) {
-            SectionLabel("Plan")
+        val next: com.seventyfivehard.tracker.data.Milestone? = null // milestones live in More
+        if (reviewWeek != null) {
+            SectionLabel("This week")
             Panel(padding = 8.dp) {
                 if (reviewWeek != null) {
                     val doneReview = data.reviews[reviewWeek.toString()]?.let { it.rating != null || it.wins.isNotBlank() } == true
@@ -176,9 +175,6 @@ private fun DaySummary(data: AppData, today: LocalDate) {
                     val week = Training.week(data.training, today)
                     Badge(programLine(data, today), Color.White)
                     if (Training.isDeload(data.training, week)) Badge("Deload week", Color(0xFFFDE68A))
-                    if (data.retention.enabled && !data.retention.discreet) {
-                        Badge("${data.retention.label} day ${Retention.currentDays(data.retention, today)}", Color.White)
-                    }
                 }
             }
         }
@@ -187,7 +183,7 @@ private fun DaySummary(data: AppData, today: LocalDate) {
 
 /** The one thing to do next for training today, with a single clear button. */
 @Composable
-fun UpNextCard(vm: TrackerViewModel, data: AppData, date: LocalDate) {
+fun UpNextCard(vm: TrackerViewModel, data: AppData, date: LocalDate, showRecovery: Boolean = true) {
     val nav = LocalNav.current
     val week = Training.week(data.training, date)
     val key = date.toString()
@@ -211,7 +207,7 @@ fun UpNextCard(vm: TrackerViewModel, data: AppData, date: LocalDate) {
                 }
                 if (changed) Note(Icons.Filled.SwapHoriz, "Your pick for today (the plan said ${planLabel(data.training, Training.basePlan(data.training, date))})", MaterialTheme.colorScheme.primary)
                 if (Training.isDeload(data.training, week)) Note(Icons.Filled.Info, "Deload: about 60% weight, half the sets.", MaterialTheme.tones.warningText)
-                if (session?.finished != true) RecoveryAdvice(vm, data, date, session?.id)
+                if (session?.finished != true && showRecovery) RecoveryAdvice(vm, data, date, session?.id)
                 if (date.minusDays(1).toString() in data.training.football && Training.trainsLegs(data.training, plan.routine)) {
                     Note(Icons.Filled.SportsSoccer, "Football yesterday: drop one set per leg exercise.", MaterialTheme.tones.infoText)
                 }
@@ -335,73 +331,40 @@ private fun HabitRow(vm: TrackerViewModel, data: AppData, habit: Habit, today: L
 }
 
 /** Two-by-two tiles for the small daily things. */
+/** Weight and the private streak, as two quiet rows under the habits (they used to be big tiles). */
 @Composable
-private fun QuickTiles(vm: TrackerViewModel, data: AppData, today: LocalDate) {
+private fun ExtraCheckIns(vm: TrackerViewModel, data: AppData, today: LocalDate) {
     val nav = LocalNav.current
-    val pelvic = Training.pelvicSets(data.training, today)
-    val pages = Life.readingPages(data, today)
-    val goal = data.reading.dailyGoal
-    val lastBook = data.reading.books.filter { !it.finished }.maxByOrNull { it.lastOpened ?: it.addedOn }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-        Tile(
-            Modifier.weight(1f),
-            title = "Pelvic floor",
-            value = "$pelvic of ${Program.PELVIC_SETS_TARGET}",
-            caption = if (pelvic >= Program.PELVIC_SETS_TARGET) "Done for today" else "sets · start timer",
-            progress = pelvic.toFloat() / Program.PELVIC_SETS_TARGET,
-            color = MaterialTheme.tones.info,
-            icon = Icons.Filled.Timer,
-        ) { nav.push(Routes.pelvic(today)) }
-        Tile(
-            Modifier.weight(1f),
-            title = "Reading",
-            value = "$pages of $goal",
-            caption = lastBook?.let { "pages · ${it.title}" } ?: "pages · add a book",
-            progress = pages.toFloat() / goal.coerceAtLeast(1),
-            color = MaterialTheme.tones.warning,
-            icon = Icons.AutoMirrored.Filled.MenuBook,
-        ) { if (lastBook != null) nav.push(Routes.reader(lastBook.id)) else nav.goTab(Tab.READ) }
-    }
-    Spacer(Modifier.height(12.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-        val latest = Life.weightSeries(data).lastOrNull()
-        val todayKg = data.weighIns[today.toString()]
-        val friday = today.dayOfWeek == DayOfWeek.FRIDAY
-        var weighing by remember { mutableStateOf(false) }
-        Tile(
-            Modifier.weight(1f),
-            title = "Weight",
-            value = latest?.let { "${Training.formatKg(it.second)} kg" } ?: "—",
-            caption = when {
-                todayKg != null -> "Logged today"
-                friday -> "Weigh-in day · tap to log"
-                latest != null -> "Last on ${latest.first.format(shortDay)}"
-                else -> "Tap to log"
+    val latest = Life.weightSeries(data).lastOrNull()
+    val todayKg = data.weighIns[today.toString()]
+    var weighing by remember { mutableStateOf(false) }
+    Spacer(Modifier.height(10.dp))
+    Panel(padding = 8.dp) {
+        ListRow(
+            "Weight",
+            subtitle = when {
+                todayKg != null -> "${Training.formatKg(todayKg)} kg · logged today"
+                latest != null -> "${Training.formatKg(latest.second)} kg · last on ${latest.first.format(shortDay)}" +
+                    if (today.dayOfWeek == DayOfWeek.FRIDAY) " · Friday weigh-in" else ""
+                else -> "Tap to log a weigh-in"
             },
-            progress = null,
-            color = MaterialTheme.tones.success,
-            icon = Icons.Filled.MonitorWeight,
-            highlight = friday && todayKg == null,
-        ) { weighing = true }
-        if (weighing) WeighInDialog(vm, today, todayKg, onDismiss = { weighing = false })
-
+            icon = Icons.Filled.MonitorWeight, tint = MaterialTheme.tones.success,
+            onClick = { weighing = true },
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
         if (data.retention.enabled) {
             val r = data.retention
-            val days = Retention.currentDays(r, today)
-            val next = Retention.nextMilestone(days)
-            Tile(
-                Modifier.weight(1f),
-                title = if (r.discreet) "Private" else r.label,
-                value = if (r.discreet) "••" else "Day $days",
-                caption = if (r.discreet) "Tap to open" else next?.let { "${it - days} days to $it" } ?: "Past 90 days",
-                progress = if (r.discreet) null else Retention.progress(days),
-                color = MaterialTheme.tones.calm,
-                icon = Icons.Filled.Shield,
-            ) { nav.push(Routes.RETENTION) }
-        } else {
-            Spacer(Modifier.weight(1f))
+            RowDivider(inset = 62.dp)
+            ListRow(
+                if (r.discreet) "Private" else r.label,
+                subtitle = if (r.discreet) "Tap to open" else "Day ${Retention.currentDays(r, today)}",
+                icon = Icons.Filled.Shield, tint = MaterialTheme.tones.calm,
+                onClick = { nav.push(Routes.RETENTION) },
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
         }
     }
+    if (weighing) WeighInDialog(vm, today, todayKg, onDismiss = { weighing = false })
 }
 
 @Composable

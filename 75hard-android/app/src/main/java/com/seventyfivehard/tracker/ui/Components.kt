@@ -91,12 +91,14 @@ val Task.accent: Color
 
 /** Section title above a group of cards. Sentence case, clearly readable. */
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null) {
+fun SectionLabel(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null, info: String? = null) {
     Row(
         modifier.fillMaxWidth().padding(top = 24.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text(text, style = MaterialTheme.typography.titleMedium)
+        if (info != null) TermInfo(info)
+        Spacer(Modifier.weight(1f))
         if (action != null && onAction != null) {
             Text(
                 action,

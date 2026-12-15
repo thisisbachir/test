@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -441,8 +442,8 @@ private fun ExerciseCard(
         Row(verticalAlignment = Alignment.Top) {
             if (work != null) {
                 val ratios = (work.primary.associateWith { 1f } + work.secondary.associateWith { 0.5f })
-                BodyMap(ratios, Modifier.width(if (focus) 76.dp else 56.dp), showLabels = false)
-                Spacer(Modifier.width(12.dp))
+                BodyMap(ratios, Modifier.width(if (focus) 76.dp else 56.dp).clipToBounds(), showLabels = false)
+                Spacer(Modifier.width(16.dp))
             }
             Column(Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable { nav.push(Routes.exercise(ex.id)) }) {
                 Text(
@@ -539,7 +540,7 @@ private fun ExerciseCard(
             if (ex.weighted) Text("kg", Modifier.weight(1f), style = style, color = c, textAlign = TextAlign.Center)
             Text(if (ex.unit == RepUnit.SECONDS) "Sec" else "Reps", Modifier.weight(1f), style = style, color = c, textAlign = TextAlign.Center)
             if (t.trackRir) Text("RIR", Modifier.width(44.dp), style = style, color = c, textAlign = TextAlign.Center)
-            Spacer(Modifier.width(48.dp))
+            Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) { if (t.trackRir) TermInfo("rir") }
         }
         log.sets.forEachIndexed { i, set ->
             SetRow(vm, t, session, ex, i, set, placeholders.getOrNull(i), nextName, t.trackRir)
@@ -826,8 +827,8 @@ private fun RirButton(rir: Int?, onPick: (Int?) -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                rir?.let { if (it >= 4) "4+" else "$it" } ?: "–",
-                style = MaterialTheme.typography.titleSmall,
+                rir?.let { if (it >= 4) "4+" else "$it" } ?: "RIR",
+                style = if (rir == null) MaterialTheme.typography.labelSmall else MaterialTheme.typography.titleSmall,
                 color = rir?.let { rirColors[it.coerceIn(0, 4)] } ?: MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
