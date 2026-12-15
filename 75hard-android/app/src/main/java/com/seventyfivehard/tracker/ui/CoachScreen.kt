@@ -82,10 +82,10 @@ fun CoachScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
     }
     // Tips about this area first.
     val ordered = when (topic) {
-        "food" -> tips.sortedByDescending { it.kind == InsightKind.FOOD || it.kind == InsightKind.BODY }
+        "food" -> tips.filter { it.kind == InsightKind.FOOD || it.kind == InsightKind.BODY }
         "training" -> tips.sortedByDescending { it.kind == InsightKind.TRAINING || it.kind == InsightKind.BALANCE }
         "body" -> tips.sortedByDescending { it.kind == InsightKind.BODY || it.kind == InsightKind.POSTURE || it.kind == InsightKind.BALANCE }
-        "recovery" -> tips.sortedByDescending { it.kind == InsightKind.RECOVERY }
+        "recovery" -> tips.filter { it.kind == InsightKind.RECOVERY }
         else -> tips
     }
     DetailScreen(title, modifier, subtitle = "From your scans, workouts, recovery and food") {
