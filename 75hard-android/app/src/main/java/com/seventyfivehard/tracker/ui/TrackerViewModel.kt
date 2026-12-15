@@ -7,6 +7,9 @@ import com.seventyfivehard.tracker.data.Book
 import com.seventyfivehard.tracker.data.Books
 import com.seventyfivehard.tracker.data.ReadingData
 import com.seventyfivehard.tracker.data.AiKey
+import com.seventyfivehard.tracker.data.Whoop
+import com.seventyfivehard.tracker.data.WhoopAuth
+import com.seventyfivehard.tracker.data.WhoopException
 import com.seventyfivehard.tracker.data.CustomFood
 import com.seventyfivehard.tracker.data.FoodDb
 import com.seventyfivehard.tracker.data.FoodEntry
@@ -163,6 +166,114 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateTraining(transform: (TrainingData) -> TrainingData) = repo.update { it.copy(training = transform(it.training)) }
+
+    fun lightenSession(id: Long) = updateSession(id) { Training.lighten(it) }
+
+    // ---- WHOOP ----
+
+    private val _whoopBusy = MutableStateFlow(false)
+    val whoopBusy: StateFlow<Boolean> = _whoopBusy.asStateFlow()
+    private var whoopJob: Job? = null
+
+    fun whoopClientId(): String = WhoopAuth.clientId(getApplication())
+    fun whoopSecret(): String = WhoopAuth.secret(getApplication())
+    fun setWhoopClient(id: String, secret: String) = WhoopAuth.setClient(getApplication(), id, secret)
+
+    /** The WHOOP sign-in page to open in the browser. */
+    fun whoopSignInUrl(): String {
+        val state = Whoop.newState()
+        WhoopAuth.setState(getApplication(), state)
+        return Whoop.authUrl(whoopClientId(), state)
+    }
+
+    /** WHOOP sends the browser back to baxmax://whoop/callback?code=...&state=... */
+    fun handleWhoopRedirect(uri: Uri) {
+        val app = getApplication<Application>()
+        val expected = WhoopAuth.state(app)
+        val error = uri.getQueryParameter("error")
+        val code = uri.getQueryParameter("code")
+        when {
+            error != null -> { _messages.value = "WHOOP sign-in cancelled"; return }
+            code == null || expected == null || uri.getQueryParameter("state") != expected -> {
+                _messages.value = "WHOOP sign-in didn't match. Try Connect again."
+                return
+            }
+        }
+        WhoopAuth.setState(app, null)
+        viewModelScope.launch {
+            _whoopBusy.value = true
+            try {
+                val tokens = withContext(Dispatchers.IO) { Whoop.exchangeCode(whoopClientId(), whoopSecret(), code!!, System.currentTimeMillis()) }
+                WhoopAuth.saveTokens(app, tokens)
+                repo.update { it.copy(whoop = it.whoop.copy(connected = true)) }
+                _messages.value = "WHOOP connected"
+                _whoopBusy.value = false
+                syncWhoop(force = true)
+            } catch (e: WhoopException) {
+                _messages.value = e.message
+                _whoopBusy.value = false
+            }
+        }
+    }
+
+    /** Pulls recent WHOOP data. Without [force], at most every 15 minutes (it runs each time the app opens). */
+    fun syncWhoop(force: Boolean) {
+        val app = getApplication<Application>()
+        val w = data.value.whoop
+        if (!w.connected || whoopJob?.isActive == true) return
+        if (!force && w.lastSync != null && System.currentTimeMillis() - w.lastSync < 15 * 60_000L) return
+        whoopJob = viewModelScope.launch {
+            _whoopBusy.value = true
+            try {
+                val fetched = withContext(Dispatchers.IO) {
+                    var t = WhoopAuth.tokens(app) ?: throw WhoopException("WHOOP needs you to sign in again.", unauthorized = true)
+                    if (System.currentTimeMillis() >= t.expiresAt) {
+                        val refresh = t.refresh ?: throw WhoopException("WHOOP needs you to sign in again.", unauthorized = true)
+                        t = Whoop.refresh(whoopClientId(), whoopSecret(), refresh, System.currentTimeMillis())
+                        WhoopAuth.saveTokens(app, t)
+                    }
+                    // First sync: a month back. After that, a week covers late-scored sleeps and edited workouts.
+                    val days = if (w.lastSync == null) 30L else 7L
+                    Whoop.fetch(t.access, java.time.OffsetDateTime.now().minusDays(days))
+                }
+                repo.update { d ->
+                    val days = Whoop.merge(d.whoop.days, fetched)
+                    // A football game logged on WHOOP marks the day, so the next leg day gets its lighter note.
+                    val footballDays = days.filter { (_, day) -> day.workouts.any { Whoop.isFootball(it.sport) } }.keys
+                    d.copy(
+                        whoop = d.whoop.copy(days = days, lastSync = System.currentTimeMillis()),
+                        training = d.training.copy(football = d.training.football + footballDays),
+                    )
+                }
+                if (force) _messages.value = "WHOOP synced"
+            } catch (e: WhoopException) {
+                if (e.unauthorized) {
+                    WhoopAuth.clearTokens(app)
+                    repo.update { it.copy(whoop = it.whoop.copy(connected = false)) }
+                }
+                if (force || e.unauthorized) _messages.value = e.message
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (force) _messages.value = "WHOOP sync failed: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                _whoopBusy.value = false
+            }
+        }
+    }
+
+    /** Signs out of WHOOP (and tells WHOOP to drop BaxMax's access). Synced days stay. */
+    fun disconnectWhoop() {
+        val app = getApplication<Application>()
+        val access = WhoopAuth.tokens(app)?.access
+        WhoopAuth.clearTokens(app)
+        repo.update { it.copy(whoop = it.whoop.copy(connected = false)) }
+        if (access != null) viewModelScope.launch(Dispatchers.IO) { runCatching { Whoop.revoke(access) } }
+        _messages.value = "WHOOP disconnected"
+    }
+
+    fun updateWhoop(transform: (com.seventyfivehard.tracker.data.WhoopData) -> com.seventyfivehard.tracker.data.WhoopData) =
+        repo.update { it.copy(whoop = transform(it.whoop)) }
 
     /** Swap in a backup (or back to the original) for one slot today, and optionally for every future session. */
     fun swapExercise(sessionId: Long, slot: String, newId: String, always: Boolean) = repo.update { d ->

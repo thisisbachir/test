@@ -23,7 +23,9 @@ object Life {
             // Reading in the app ticks the built-in "read" habit once the daily goal is reached.
             (habit.id == "read" && readingPages(d, date) >= d.reading.dailyGoal) ||
             // Logging food ticks "Hit protein and calories" once the day's totals reach the targets.
-            (habit.id == "nutrition" && Nutrition.hitTargets(d, date))
+            (habit.id == "nutrition" && Nutrition.hitTargets(d, date)) ||
+            // WHOOP ticks "Sleep 7+ hours" from last night's sleep (naps don't count).
+            (habit.id == "sleep" && (d.whoop.days[date.toString()]?.sleepHours ?: 0.0) >= 7.0)
         HabitKind.AUTO_TRAINING -> trainingDone(d, date)
         HabitKind.AUTO_PELVIC -> Training.pelvicSets(d.training, date) >= Program.PELVIC_SETS_TARGET
     }

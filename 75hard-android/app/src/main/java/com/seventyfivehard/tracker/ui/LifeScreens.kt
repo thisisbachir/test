@@ -231,6 +231,9 @@ fun MoreScreen(data: AppData, today: LocalDate, modifier: Modifier = Modifier) {
             ListRow("Food targets and AI", subtitle = "Calories, protein, OpenRouter key", icon = Icons.Filled.Restaurant,
                 tint = Palette.Reading, onClick = { nav.push(Routes.FOOD_SETTINGS) })
             RowDivider()
+            ListRow("WHOOP", subtitle = if (data.whoop.connected) "Connected · recovery, sleep, strain" else "Connect for recovery, sleep and strain",
+                icon = Icons.Filled.Favorite, tint = Color(0xFFF4476B), onClick = { nav.push(Routes.WHOOP) })
+            RowDivider()
             ListRow("Business milestones", subtitle = "${data.milestones.count { it.doneDate == null }} open · ${data.milestones.count { it.doneDate != null }} done",
                 icon = Icons.Filled.Flag, tint = MaterialTheme.tones.warning, onClick = { nav.push(Routes.MILESTONES) })
             RowDivider()

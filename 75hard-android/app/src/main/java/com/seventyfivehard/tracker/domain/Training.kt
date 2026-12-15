@@ -91,6 +91,11 @@ object Training {
         else log.copy(exerciseId = newId, slot = if (newId == slot) null else slot, sets = log.sets.map { SetLog() })
     })
 
+    /** For a low-recovery day: one set fewer on every exercise not started yet, never below two. */
+    fun lighten(s: WorkoutSession): WorkoutSession = s.copy(lightened = true, exercises = s.exercises.map { log ->
+        if (log.sets.none { it.done } && log.sets.size > 2) log.copy(sets = log.sets.dropLast(1)) else log
+    })
+
     fun sessionOn(t: TrainingData, date: LocalDate): WorkoutSession? =
         t.sessions.lastOrNull { it.date == date.toString() }
 

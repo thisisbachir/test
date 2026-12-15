@@ -68,6 +68,11 @@ fun HomeScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: 
         Spacer(Modifier.height(12.dp))
         DaySummary(data, today)
 
+        if (data.whoop.connected || data.whoop.days[today.toString()] != null) {
+            SectionLabel("Recovery")
+            WhoopTodayCard(data, today)
+        }
+
         SectionLabel("Up next")
         UpNextCard(vm, data, today)
 
@@ -204,6 +209,7 @@ fun UpNextCard(vm: TrackerViewModel, data: AppData, date: LocalDate) {
                 }
                 if (changed) Note(Icons.Filled.SwapHoriz, "Your pick for today (the plan said ${planLabel(Training.plan(date))})", MaterialTheme.colorScheme.primary)
                 if (Training.isDeload(week)) Note(Icons.Filled.Info, "Deload: about 60% weight, half the sets.", MaterialTheme.tones.warningText)
+                if (session?.finished != true) RecoveryAdvice(vm, data, date, session?.id)
                 if (date.minusDays(1).toString() in data.training.football && plan.day.name.startsWith("LOWER")) {
                     Note(Icons.Filled.SportsSoccer, "Football yesterday: drop one set per leg exercise.", MaterialTheme.tones.infoText)
                 }

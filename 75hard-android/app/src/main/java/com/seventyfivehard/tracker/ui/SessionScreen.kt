@@ -133,7 +133,7 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp)) {
                 Spacer(Modifier.height(8.dp))
                 when (val step = steps[page.coerceIn(0, steps.lastIndex)]) {
-                    Step.WarmUp -> WarmUpStep(data, session, date, lifts.firstOrNull())
+                    Step.WarmUp -> WarmUpStep(vm, data, session, date, lifts.firstOrNull())
                     is Step.Lift -> {
                         val ex = lifts[step.index]
                         val log = session.exercises.first { it.exerciseId == ex.id }
@@ -167,7 +167,7 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
         } else {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 StepHeader(1, "Warm up")
-                WarmUpStep(data, session, date, null)
+                WarmUpStep(vm, data, session, date, null)
                 StepHeader(2, "Main lifts")
                 lifts.forEachIndexed { index, ex ->
                     val log = session.exercises.first { it.exerciseId == ex.id }
@@ -254,7 +254,7 @@ private fun StepChips(steps: List<Step>, page: Int, session: WorkoutSession, lif
 }
 
 @Composable
-private fun WarmUpStep(data: AppData, session: WorkoutSession, date: LocalDate, firstLift: Exercise?) {
+private fun WarmUpStep(vm: TrackerViewModel, data: AppData, session: WorkoutSession, date: LocalDate, firstLift: Exercise?) {
     val nav = LocalNav.current
     val day = SessionDay.valueOf(session.day)
     if (firstLift != null) StepTitle("Warm up")
@@ -263,6 +263,10 @@ private fun WarmUpStep(data: AppData, session: WorkoutSession, date: LocalDate, 
         InfoBanner(Icons.Filled.SportsSoccer, "Football yesterday: remove one set from each leg exercise.", MaterialTheme.tones.infoText)
     }
     if (session.deload || date.minusDays(1).toString() in data.training.football) Spacer(Modifier.height(8.dp))
+    if (!session.finished && Training.doneSetCount(session) == 0) {
+        RecoveryAdvice(vm, data, date, session.id)
+        Spacer(Modifier.height(8.dp))
+    }
     Panel(padding = 8.dp) {
         ListRow(
             "Posture warm-up",

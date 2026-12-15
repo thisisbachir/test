@@ -81,6 +81,7 @@ class ScreenshotTest {
     @Test fun foodSettingsLight() = route("20_food_settings", { Routes.FOOD_SETTINGS }, false)
     @Test fun musclesDark() = route("21_muscles", { Routes.MUSCLES }, true)
     @Test fun recordsLight() = route("22_records", { Routes.RECORDS }, false)
+    @Test fun whoopLight() = route("25_whoop", { Routes.WHOOP }, false)
     @Test fun calendarDark() = route("23_calendar", { Routes.calendar(today.minusDays(2)) }, true)
     @Test fun swappedSessionLight() = shot("24_session_swapped", false) { vm, d ->
         val s = d.training.sessions.last()
@@ -173,6 +174,18 @@ object SampleData {
                     food(today, com.seventyfivehard.tracker.data.Meal.SNACK, "Yogurt, Greek, plain, nonfat", 170.0, M(61.0, 10.3, 3.6, 0.4)),
                 ),
                 myFoods = listOf(com.seventyfivehard.tracker.data.CustomFood("my1", "Whey shake (1 scoop + water)", M(380.0, 75.0, 10.0, 5.0), 32.0, "1 scoop")),
+            ),
+            whoop = com.seventyfivehard.tracker.data.WhoopData(
+                connected = true,
+                lastSync = System.currentTimeMillis(),
+                days = (0..13).associate { i ->
+                    today.minusDays(i.toLong()).toString() to com.seventyfivehard.tracker.data.WhoopDay(
+                        recovery = listOf(28, 64, 81, 55, 72, 40, 90, 66, 58, 77, 31, 69, 84, 61)[i],
+                        hrv = 40.0 + i * 1.5, restingHr = 58 + i % 4, sleepHours = 6.2 + (i % 5) * 0.45, sleepPerformance = 70 + i * 2,
+                        strain = 8.0 + (i % 6) * 1.4, kcal = 2400 + i * 30,
+                        workouts = if (i == 2) listOf(com.seventyfivehard.tracker.data.WhoopWorkout("w$i", "soccer", "${today.minusDays(2)}T19:00", 90, 14.2, 750, 151)) else emptyList(),
+                    )
+                },
             ),
             reading = ReadingData(
                 books = listOf(

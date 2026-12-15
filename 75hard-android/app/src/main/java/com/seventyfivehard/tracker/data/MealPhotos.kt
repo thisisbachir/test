@@ -47,3 +47,29 @@ object AiKey {
 
     fun set(context: Context, key: String) = prefs(context).edit().putString("key", key.trim()).apply()
 }
+
+/** WHOOP sign-in: your developer app's ID and secret plus the tokens. App-private, never in backups. */
+object WhoopAuth {
+    private fun prefs(context: Context) = context.getSharedPreferences("whoop", Context.MODE_PRIVATE)
+
+    fun clientId(context: Context): String = prefs(context).getString("client_id", "") ?: ""
+    fun secret(context: Context): String = prefs(context).getString("client_secret", "") ?: ""
+    fun setClient(context: Context, id: String, secret: String) =
+        prefs(context).edit().putString("client_id", id.trim()).putString("client_secret", secret.trim()).apply()
+
+    fun tokens(context: Context): WhoopTokens? {
+        val p = prefs(context)
+        val access = p.getString("access", null) ?: return null
+        return WhoopTokens(access, p.getString("refresh", null), p.getLong("expires_at", 0))
+    }
+
+    fun saveTokens(context: Context, t: WhoopTokens) {
+        // commit(): a rotated refresh token must be on disk before it's used again.
+        prefs(context).edit().putString("access", t.access).putString("refresh", t.refresh).putLong("expires_at", t.expiresAt).commit()
+    }
+
+    fun clearTokens(context: Context) = prefs(context).edit().remove("access").remove("refresh").remove("expires_at").remove("state").apply()
+
+    fun state(context: Context): String? = prefs(context).getString("state", null)
+    fun setState(context: Context, state: String?) = prefs(context).edit().putString("state", state).apply()
+}

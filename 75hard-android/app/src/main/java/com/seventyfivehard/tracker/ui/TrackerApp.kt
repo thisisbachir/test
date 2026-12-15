@@ -96,6 +96,7 @@ object Routes {
     fun calendar(date: LocalDate) = "calendar:$date"
     const val FOOD_SETTINGS = "foodsettings"
     const val MORE = "more"
+    const val WHOOP = "whoop"
     const val RECORDS = "records"
     const val MUSCLES = "muscles"
     const val CHALLENGE = "challenge"
@@ -125,6 +126,7 @@ fun TrackerApp(vm: TrackerViewModel) {
 
     LifecycleResumeEffect(Unit) {
         vm.refreshToday()
+        vm.syncWhoop(force = false)
         onPauseOrDispose { }
     }
     LaunchedEffect(message) {
@@ -227,6 +229,7 @@ fun RouteScreen(route: String, vm: TrackerViewModel, data: AppData, today: Local
         Routes.FOOD_SETTINGS -> FoodSettingsScreen(vm, data, today, modifier)
         "calendar" -> CalendarScreen(vm, data, LocalDate.parse(arg), today, modifier)
         Routes.MORE -> MoreScreen(data, today, modifier)
+        Routes.WHOOP -> WhoopScreen(vm, data, today, modifier)
         Routes.RECORDS -> RecordsScreen(data, modifier)
         Routes.MUSCLES -> MuscleMapScreen(data, today, modifier)
         "routine" -> RoutineScreen(vm, data, com.seventyfivehard.tracker.program.SessionDay.valueOf(arg), today, modifier)

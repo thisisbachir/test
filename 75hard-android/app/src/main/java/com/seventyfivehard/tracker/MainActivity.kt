@@ -1,5 +1,6 @@
 package com.seventyfivehard.tracker
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
@@ -47,6 +48,8 @@ class MainActivity : FragmentActivity() {
                 }
             })
 
+        handleLink(intent)
+
         setContent {
             val data by viewModel.data.collectAsStateWithLifecycle()
             val dark = isAppDark(data.settings.theme)
@@ -72,6 +75,20 @@ class MainActivity : FragmentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleLink(intent)
+    }
+
+    /** The WHOOP sign-in comes back as baxmax://whoop/callback. */
+    private fun handleLink(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme == "baxmax" && uri.host == "whoop") {
+            viewModel.handleWhoopRedirect(uri)
+            intent.data = null
         }
     }
 

@@ -25,6 +25,7 @@ data class AppData(
     val reviews: Map<String, WeeklyReview> = emptyMap(),
     val reading: ReadingData = ReadingData(),
     val nutrition: NutritionData = NutritionData(),
+    val whoop: WhoopData = WhoopData(),
     val settings: Settings = Settings(),
 )
 
@@ -152,6 +153,8 @@ data class WorkoutSession(
     val absRounds: Int = 0,
     val finished: Boolean = false,
     val note: String = "",
+    /** Sets were trimmed for a low-recovery day. */
+    val lightened: Boolean = false,
     /** Wall-clock time (epoch ms) of the first ticked set; the workout clock starts here. */
     val startedAt: Long? = null,
     /** Wall-clock time (epoch ms) when Finish was pressed. */
@@ -386,4 +389,44 @@ data class NutritionData(
     val manualProtein: Int? = null,
     /** OpenRouter model id used for meal scans. The API key is stored separately and never backed up. */
     val aiModel: String = "qwen/qwen3-vl-235b-a22b-instruct",
+)
+
+// ---------------------------------------------------------------- WHOOP
+
+/** What BaxMax keeps from WHOOP. The login tokens live elsewhere and are never backed up. */
+@Serializable
+data class WhoopData(
+    val connected: Boolean = false,
+    /** Wall-clock time of the last successful sync. */
+    val lastSync: Long? = null,
+    /** Keyed by ISO date: the day you woke up (recovery, sleep) or the day the cycle or workout started. */
+    val days: Map<String, WhoopDay> = emptyMap(),
+    /** Offer a lighter session when recovery is red. */
+    val lighterOnRed: Boolean = true,
+)
+
+@Serializable
+data class WhoopDay(
+    val recovery: Int? = null,
+    /** Heart rate variability, ms (RMSSD). */
+    val hrv: Double? = null,
+    val restingHr: Int? = null,
+    /** Time asleep (in bed minus awake), hours. Naps aren't counted. */
+    val sleepHours: Double? = null,
+    val sleepPerformance: Int? = null,
+    val strain: Double? = null,
+    val kcal: Int? = null,
+    val workouts: List<WhoopWorkout> = emptyList(),
+)
+
+@Serializable
+data class WhoopWorkout(
+    val id: String,
+    val sport: String,
+    /** Local start time, ISO. */
+    val start: String,
+    val minutes: Int,
+    val strain: Double? = null,
+    val kcal: Int? = null,
+    val avgHr: Int? = null,
 )
