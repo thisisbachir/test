@@ -302,6 +302,16 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         _messages.value = "Added to ${com.seventyfivehard.tracker.program.Plans.routineName(data.value.training, routineId)}"
     }
 
+    /** Uses the coach's proposed daily targets as your own numbers (you can change or clear them). */
+    fun applyCoachTargets(t: com.seventyfivehard.tracker.domain.ProposedTargets) {
+        updateNutrition { it.copy(manualKcal = t.kcal, manualProtein = t.protein, manualCarbs = t.carbs, manualFat = t.fat,
+            coachTargetsOn = LocalDate.now().toString()) }
+        _messages.value = "Targets set: ${t.kcal} kcal, ${t.protein} g protein"
+    }
+
+    /** Back to the calculated targets. */
+    fun clearManualTargets() = updateNutrition { it.copy(manualKcal = null, manualProtein = null, manualCarbs = null, manualFat = null, coachTargetsOn = null) }
+
     fun clearCoachChat() = repo.update { d -> d.copy(coach = d.coach.copy(messages = emptyList())) }
 
     /**

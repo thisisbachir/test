@@ -87,6 +87,21 @@ fun FoodScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: 
                 Icon(Icons.Filled.Search, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Add food", style = MaterialTheme.typography.labelLarge)
             }
         }
+        Spacer(Modifier.height(10.dp))
+        Panel(padding = 8.dp) {
+            val n = data.nutrition
+            ListRow(
+                "Food coach",
+                subtitle = when {
+                    n.coachTargetsOn != null -> "Targets set by the coach · ask about meals and timing"
+                    n.goalWeightLow != null || n.goalNote.isNotBlank() -> "Set targets for your goal · meals, timing"
+                    else -> "Tell it your goal and it sets your calories and macros"
+                },
+                icon = Icons.Filled.AutoAwesome,
+                onClick = { nav.push(if (n.goalWeightLow == null && n.goalNote.isBlank()) Routes.FOOD_SETTINGS else Routes.coach("food")) },
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+        }
 
         Meal.entries.forEach { meal ->
             val list = byMeal[meal].orEmpty()

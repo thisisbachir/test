@@ -234,7 +234,11 @@ fun FoodSettingsScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, mo
                 Text("Daily target", style = MaterialTheme.typography.labelLarge)
                 Text("${kcalText(targets.kcal.toDouble())} kcal", style = MaterialTheme.typography.headlineMedium)
                 Text("Protein ${targets.protein} g · Carbs ${targets.carbs} g · Fat ${targets.fat} g", style = MaterialTheme.typography.bodyMedium)
-                targets.tdee?.let { t ->
+                n.coachTargetsOn?.let { on ->
+                    Text("Set by the coach on ${LocalDate.parse(on).format(shortDay)}", style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(top = 4.dp))
+                }
+                targets.tdee?.takeIf { n.manualKcal == null }?.let { t ->
                     Spacer(Modifier.height(8.dp))
                     Text(
                         when (t.source) {
@@ -247,6 +251,8 @@ fun FoodSettingsScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, mo
                 }
             }
         }
+
+        GoalAndCoach(vm, data)
 
         SectionLabel("About you")
         if (weight == null) {
@@ -290,16 +296,23 @@ fun FoodSettingsScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, mo
             }
         }
 
-        SectionLabel("Your own numbers")
+        SectionLabel("Your own numbers", action = if (n.manualKcal != null || n.manualProtein != null || n.manualCarbs != null || n.manualFat != null) "Use calculated" else null,
+            onAction = { vm.clearManualTargets() })
         Panel {
-            Text("Leave empty to use the calculated targets.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Leave empty to use the calculated targets. Carbs and fat fill the rest if left empty.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             var kcal by remember(n.manualKcal) { mutableStateOf(n.manualKcal?.toString() ?: "") }
             var protein by remember(n.manualProtein) { mutableStateOf(n.manualProtein?.toString() ?: "") }
+            var carbs by remember(n.manualCarbs) { mutableStateOf(n.manualCarbs?.toString() ?: "") }
+            var fat by remember(n.manualFat) { mutableStateOf(n.manualFat?.toString() ?: "") }
+            fun num(v: String) = v.toDoubleOrNull()?.roundToInt()?.takeIf { it > 0 }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
-                NumField("Calories", kcal, { v -> kcal = v; vm.updateNutrition { it.copy(manualKcal = v.toDoubleOrNull()?.roundToInt()?.takeIf { k -> k > 0 }) } },
-                    Modifier.weight(1f), suffix = "kcal")
-                NumField("Protein", protein, { v -> protein = v; vm.updateNutrition { it.copy(manualProtein = v.toDoubleOrNull()?.roundToInt()?.takeIf { g -> g > 0 }) } },
-                    Modifier.weight(1f), suffix = "g")
+                NumField("Calories", kcal, { v -> kcal = v; vm.updateNutrition { it.copy(manualKcal = num(v), coachTargetsOn = null) } }, Modifier.weight(1f), suffix = "kcal")
+                NumField("Protein", protein, { v -> protein = v; vm.updateNutrition { it.copy(manualProtein = num(v), coachTargetsOn = null) } }, Modifier.weight(1f), suffix = "g")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
+                NumField("Carbs", carbs, { v -> carbs = v; vm.updateNutrition { it.copy(manualCarbs = num(v), coachTargetsOn = null) } }, Modifier.weight(1f), suffix = "g")
+                NumField("Fat", fat, { v -> fat = v; vm.updateNutrition { it.copy(manualFat = num(v), coachTargetsOn = null) } }, Modifier.weight(1f), suffix = "g")
             }
         }
 
@@ -379,6 +392,70 @@ private fun ChoiceRow(title: String, detail: String, selected: Boolean, onClick:
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Your goal in your words, and the AI coach turning it into daily targets you can apply. */
+@Composable
+private fun GoalAndCoach(vm: TrackerViewModel, data: AppData) {
+    val nav = LocalNav.current
+    val n = data.nutrition
+    val busy by vm.coachBusy.collectAsStateWithLifecycle()
+    val hasKey = remember(n) { vm.aiKey().isNotBlank() }
+    var lo by remember(n.goalWeightLow) { mutableStateOf(n.goalWeightLow?.let { com.seventyfivehard.tracker.domain.Training.formatKg(it) } ?: "") }
+    var hi by remember(n.goalWeightHigh) { mutableStateOf(n.goalWeightHigh?.let { com.seventyfivehard.tracker.domain.Training.formatKg(it) } ?: "") }
+    var note by remember(n.goalNote) { mutableStateOf(n.goalNote) }
+    // The coach's latest answer to the targets question, if it proposed numbers.
+    val lastAnswer = data.coach.messages.lastOrNull()?.takeIf { it.role == "assistant" }
+    val asked = data.coach.messages.getOrNull(data.coach.messages.size - 2)?.text == com.seventyfivehard.tracker.domain.CoachContext.TARGETS_REQUEST
+    val proposal = if (asked) lastAnswer?.let { com.seventyfivehard.tracker.domain.CoachAi.targets(it.text) } else null
+
+    SectionLabel("Your goal")
+    Panel {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NumField("Goal weight from", lo, { v -> lo = v; vm.updateNutrition { it.copy(goalWeightLow = v.toDoubleOrNull()?.takeIf { w -> w in 30.0..250.0 }) } },
+                Modifier.weight(1f), suffix = "kg")
+            NumField("to", hi, { v -> hi = v; vm.updateNutrition { it.copy(goalWeightHigh = v.toDoubleOrNull()?.takeIf { w -> w in 30.0..250.0 }) } },
+                Modifier.weight(1f), suffix = "kg")
+        }
+        OutlinedTextField(note, { v -> note = v.take(120); vm.updateNutrition { it.copy(goalNote = v.take(120).trim()) } },
+            label = { Text("In your words") }, placeholder = { Text("e.g. lean and athletic, visible abs") },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 1)
+        Spacer(Modifier.height(10.dp))
+        if (!hasKey) {
+            Text("Add your OpenRouter key below and the AI coach can turn this into daily targets.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            BigButton(if (busy) "The coach is working it out…" else "Ask the coach to set my targets",
+                { vm.askCoach(com.seventyfivehard.tracker.domain.CoachContext.TARGETS_REQUEST) }, Modifier.fillMaxWidth(),
+                icon = Icons.Filled.AutoAwesome, enabled = !busy && (n.goalWeightLow != null || n.goalNote.isNotBlank()))
+            Text("Uses your goal, scans, training and recovery. You decide whether to apply the numbers.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+    if (asked && lastAnswer != null && !busy) {
+        Spacer(Modifier.height(10.dp))
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBubble(Icons.Filled.AutoAwesome, MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(12.dp))
+                Text("The coach suggests", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            }
+            Text(com.seventyfivehard.tracker.domain.CoachAi.display(lastAnswer.text), style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 8.dp))
+            if (proposal != null) {
+                Text("${proposal.kcal} kcal · protein ${proposal.protein} g · carbs ${proposal.carbs} g · fat ${proposal.fat} g",
+                    style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { nav.push(Routes.coach("food")) }) { Text("Ask a follow-up") }
+                    Spacer(Modifier.width(6.dp))
+                    Button(onClick = { vm.applyCoachTargets(proposal) }) { Text("Apply these targets") }
+                }
+            } else {
+                Text("No numbers I could apply in that answer. Ask again, or set them yourself below.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            }
         }
     }
 }

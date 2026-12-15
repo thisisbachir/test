@@ -399,6 +399,14 @@ data class NutritionData(
     /** Your own numbers; they win over the calculated ones. */
     val manualKcal: Int? = null,
     val manualProtein: Int? = null,
+    val manualCarbs: Int? = null,
+    val manualFat: Int? = null,
+    /** Your goal in your words: a weight range and how you want to look and feel. */
+    val goalWeightLow: Double? = null,
+    val goalWeightHigh: Double? = null,
+    val goalNote: String = "",
+    /** When the targets came from the coach (ISO date), to say so on screen. */
+    val coachTargetsOn: String? = null,
     /** OpenRouter model id used for meal scans. The API key is stored separately and never backed up. */
     val aiModel: String = "qwen/qwen3-vl-235b-a22b-instruct",
 )

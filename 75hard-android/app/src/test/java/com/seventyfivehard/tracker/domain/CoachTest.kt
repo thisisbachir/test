@@ -97,3 +97,33 @@ ADD: LOWER_A | Some exercise nobody has heard of | 3 | 10"""
         assertEquals(30, p[1].item.repsMin)
     }
 }
+
+class CoachTargetsTest {
+    @Test fun readsTargetsThatAddUp() {
+        val t = CoachAi.targets("Eat a small surplus.\n\nTARGETS: 2600 | 140 | 330 | 75")!!
+        assertEquals(2600, t.kcal); assertEquals(140, t.protein); assertEquals(330, t.carbs); assertEquals(75, t.fat)
+        assertEquals("Eat a small surplus.", CoachAi.display("Eat a small surplus.\n\nTARGETS: 2600 | 140 | 330 | 75"))
+        // Markdown bold and units are fine.
+        assertEquals(2600, CoachAi.targets("**TARGETS:** 2600 kcal | 140 g | 330 g | 75 g")!!.kcal)
+        // Numbers that don't add up, or silly ones, are not offered.
+        assertEquals(null, CoachAi.targets("TARGETS: 2600 | 140 | 100 | 20"))
+        assertEquals(null, CoachAi.targets("TARGETS: 800 | 40 | 100 | 10"))
+        assertEquals(null, CoachAi.targets("no numbers here"))
+    }
+
+    @Test fun goalAndOwnMacrosFlowThrough() {
+        val d = com.seventyfivehard.tracker.data.AppData(
+            weighIns = mapOf("2026-12-14" to 60.4),
+            nutrition = com.seventyfivehard.tracker.data.NutritionData(
+                profile = com.seventyfivehard.tracker.data.BodyProfile(birthYear = 1995, heightCm = 165.0),
+                goalWeightLow = 65.0, goalWeightHigh = 68.0, goalNote = "lean and athletic",
+                manualKcal = 2600, manualProtein = 140, manualCarbs = 330, manualFat = 75,
+            ),
+        )
+        val text = CoachContext.summary(d, java.time.LocalDate.of(2026, 12, 15))
+        assertTrue(text.contains("GOAL: weight 65.0-68.0 kg, \"lean and athletic\"."))
+        val t = Nutrition.targets(d, java.time.LocalDate.of(2026, 12, 15))!!
+        assertEquals(330, t.carbs)
+        assertEquals(75, t.fat)
+    }
+}

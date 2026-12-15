@@ -44,8 +44,8 @@ fun CoachCard(data: AppData, today: LocalDate) {
     val nav = LocalNav.current
     val tips = remember(data, today) { Coach.insights(data, today) }
     val top = tips.firstOrNull { !it.good } ?: tips.firstOrNull() ?: return
-    SectionLabel("Coach", action = "All tips", onAction = { nav.push(Routes.COACH) })
-    Panel(onClick = { nav.push(Routes.COACH) }) {
+    SectionLabel("Coach", action = "All tips", onAction = { nav.push(Routes.coach("training")) })
+    Panel(onClick = { nav.push(Routes.coach("training")) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBubble(kindIcon(top.kind), if (top.good) MaterialTheme.tones.success else MaterialTheme.tones.warning)
             Spacer(Modifier.width(12.dp))
@@ -65,7 +65,7 @@ fun CoachCard(data: AppData, today: LocalDate) {
 
 /** Tips from your own data, then the AI coach chat. */
 @Composable
-fun CoachScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: Modifier = Modifier) {
+fun CoachScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: Modifier = Modifier, topic: String = "") {
     val nav = LocalNav.current
     val tips = remember(data, today) { Coach.insights(data, today) }
     val busy by vm.coachBusy.collectAsStateWithLifecycle()
@@ -73,7 +73,22 @@ fun CoachScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
     var question by remember { mutableStateOf("") }
     var showContext by remember { mutableStateOf(false) }
     val hasKey = remember(data.nutrition) { vm.aiKey().isNotBlank() }
-    DetailScreen("Coach", modifier, subtitle = "From your scans, workouts, recovery and food") {
+    val title = when (topic) {
+        "food" -> "Food coach"
+        "training" -> "Training coach"
+        "body" -> "Body coach"
+        "recovery" -> "Recovery coach"
+        else -> "Coach"
+    }
+    // Tips about this area first.
+    val ordered = when (topic) {
+        "food" -> tips.sortedByDescending { it.kind == InsightKind.FOOD || it.kind == InsightKind.BODY }
+        "training" -> tips.sortedByDescending { it.kind == InsightKind.TRAINING || it.kind == InsightKind.BALANCE }
+        "body" -> tips.sortedByDescending { it.kind == InsightKind.BODY || it.kind == InsightKind.POSTURE || it.kind == InsightKind.BALANCE }
+        "recovery" -> tips.sortedByDescending { it.kind == InsightKind.RECOVERY }
+        else -> tips
+    }
+    DetailScreen(title, modifier, subtitle = "From your scans, workouts, recovery and food") {
         SectionLabel("From your data")
         if (tips.isEmpty()) {
             Panel {
@@ -81,7 +96,7 @@ fun CoachScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        tips.forEach { tip ->
+        ordered.forEach { tip ->
             InsightCard(data, tip, onAdd = { adding = tip }, onDismiss = { vm.dismissInsight(tip.id) })
             Spacer(Modifier.height(10.dp))
         }
@@ -112,6 +127,13 @@ fun CoachScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(10.dp))
                 Text("The coach is thinking…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            suggestions(topic).forEach { (label, q) ->
+                SuggestionChip(onClick = { vm.askCoach(q) }, label = { Text(label) }, enabled = !busy)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -199,7 +221,22 @@ private fun ChatBubble(vm: TrackerViewModel, data: AppData, m: com.seventyfiveha
                 .background(if (mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh)
                 .padding(12.dp),
         ) {
-            Text(if (mine && m.text == CoachContext.ANALYSIS_REQUEST) "Analyse my last 4 weeks" else shown, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                when {
+                    mine && m.text == CoachContext.ANALYSIS_REQUEST -> "Analyse my last 4 weeks"
+                    mine && m.text == CoachContext.TARGETS_REQUEST -> "Set my daily food targets for my goal"
+                    else -> shown
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        if (!mine) CoachAi.targets(m.text)?.let { t ->
+            AssistChip(
+                onClick = { vm.applyCoachTargets(t) },
+                label = { Text("Use ${t.kcal} kcal · P ${t.protein} · C ${t.carbs} · F ${t.fat} as my targets") },
+                leadingIcon = { Icon(Icons.Filled.Restaurant, null, Modifier.size(16.dp)) },
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
         proposals.forEach { p ->
             val routine = Plans.routineName(data.training, p.routineId)
@@ -216,6 +253,35 @@ private fun ChatBubble(vm: TrackerViewModel, data: AppData, m: com.seventyfiveha
             )
         }
     }
+}
+
+/** Suggested questions for each area: label to the question sent. */
+private fun suggestions(topic: String): List<Pair<String, String>> = when (topic) {
+    "food" -> listOf(
+        "Set my targets for my goal" to CoachContext.TARGETS_REQUEST,
+        "What to eat around training" to "What should I eat before and after my workouts, given my targets and training times?",
+        "High-protein dishes in China" to "Suggest high-protein dishes I can order or cook easily in China that fit my targets.",
+        "Protein without shakes" to "How can I reach my protein target without protein shakes? Give me a simple day of eating.",
+    )
+    "training" -> listOf(
+        "Is my plan right for my goal?" to "Is my current plan right for my goal? What would you change, and why?",
+        "Exercises to swap" to "Which exercises in my routines would you swap for better ones for me, and what with?",
+        "Stuck on a lift" to "One of my lifts has stalled. How should I break through it with my current plan?",
+    )
+    "body" -> listOf(
+        "What do my scans say?" to "Read my body scans for me: what's changing, what's good, what to watch.",
+        "Fix my posture findings" to "How do I fix the posture findings from my latest scan? Add exercises to my routines if useful.",
+        "Lean gain pace" to "How fast can I realistically gain muscle while staying lean, and how should my weight move week to week?",
+    )
+    "recovery" -> listOf(
+        "Train hard today?" to "Based on my recovery and sleep, should I train hard, light or rest today?",
+        "Better sleep and HRV" to "What are the most effective changes to improve my sleep and HRV, given my data?",
+    )
+    else -> listOf(
+        "Analyse my last 4 weeks" to CoachContext.ANALYSIS_REQUEST,
+        "Is my plan right for my goal?" to "Is my current plan right for my goal? What would you change, and why?",
+        "Set my food targets" to CoachContext.TARGETS_REQUEST,
+    )
 }
 
 /** Pick one of the plan's routines. */

@@ -103,6 +103,7 @@ fun RecoveryAdvice(vm: TrackerViewModel, data: AppData, date: LocalDate, session
 /** Connect, sync and see the last two weeks. */
 @Composable
 fun WhoopScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier: Modifier = Modifier) {
+    val nav = LocalNav.current
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val w = data.whoop
@@ -134,6 +135,10 @@ fun WhoopScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
                 )
             }
             TermsButton("What do recovery, HRV, RHR and strain mean?", listOf("recovery", "hrv", "rhr", "strain"))
+            Panel(onClick = { nav.push(Routes.coach("recovery")) }) {
+                ListRow("Ask the coach", subtitle = "Train hard, light or rest today? Better sleep and HRV", icon = Icons.Filled.AutoAwesome,
+                    onClick = { nav.push(Routes.coach("recovery")) })
+            }
 
             SectionLabel("How BaxMax uses it")
             Panel(padding = 8.dp) {

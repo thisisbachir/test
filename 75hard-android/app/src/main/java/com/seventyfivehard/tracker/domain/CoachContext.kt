@@ -18,7 +18,14 @@ object CoachContext {
         val t = d.training
         appendLine("Today: $today.")
         d.nutrition.profile?.let { p ->
-            appendLine("Person: born ${p.birthYear}, ${f(p.heightCm, 0)} cm, goal ${p.goal.name.lowercase().replace('_', ' ')}, activity ${p.activity.name.lowercase().replace('_', ' ')}.")
+            appendLine("Person: ${p.sex.name.lowercase()}, born ${p.birthYear}, ${f(p.heightCm, 0)} cm, food goal setting ${p.goal.name.lowercase().replace('_', ' ')}, activity ${p.activity.name.lowercase().replace('_', ' ')}.")
+        }
+        val n = d.nutrition
+        if (n.goalWeightLow != null || n.goalNote.isNotBlank()) {
+            appendLine("GOAL: " + listOfNotNull(
+                n.goalWeightLow?.let { lo -> "weight ${f(lo)}${n.goalWeightHigh?.takeIf { it != lo }?.let { "-${f(it)}" } ?: ""} kg" },
+                n.goalNote.takeIf { it.isNotBlank() }?.let { "\"$it\"" },
+            ).joinToString(", ") + ".")
         }
 
         // Plan
@@ -123,6 +130,11 @@ You are not a doctor: for pain or injury, say to see a professional.
 When you recommend adding an exercise to a routine, also put one line per change at the very end, exactly like:
 ADD: <routine id> | <exercise name> | <sets> | <reps or seconds, e.g. 8-12 or 30s>
 Use the routine ids shown in [id ...]. Use common exercise names."""
+
+    /** Asks for daily food targets; the reply ends with a TARGETS line the app can apply. */
+    const val TARGETS_REQUEST = "Set my daily food targets for my goal: calories, protein, carbs and fat. Use my body scans (lean mass, measured BMR), " +
+        "training days and recovery. Explain in a few lines how you got there and how fast I should expect to move toward the goal, " +
+        "and what would make you change them. End with one line exactly like: TARGETS: <kcal> | <protein g> | <carbs g> | <fat g>"
 
     const val ANALYSIS_REQUEST = "Analyse my last 4 weeks. What's going well, what isn't, and the 3 most useful changes to my routines and habits for the next 4 weeks."
 }

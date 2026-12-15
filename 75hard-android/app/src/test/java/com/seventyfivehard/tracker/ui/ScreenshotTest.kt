@@ -161,6 +161,7 @@ class ScreenshotTest {
     }
 
     @Test fun coachLight() = route("34_coach", { Routes.COACH }, false)
+    @Test fun foodCoachLight() = route("40_coach_food", { Routes.coach("food") }, false)
     @Test fun coachDark() = route("34_coach", { Routes.COACH }, true)
     @Test fun bodyScansLight() = route("32_body_scans", { Routes.BODY_SCANS }, false)
     @Test fun bodyScanLight() = route("33_body_scan", { d -> Routes.bodyScan(d.bodyScans.last().id) }, false)

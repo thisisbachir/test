@@ -137,8 +137,8 @@ object Nutrition {
         val kcal = n.manualKcal?.toDouble() ?: autoKcal ?: return null
         val autoProtein = if (weight != null && n.profile != null) weight * proteinPerKg(n.profile.goal) else null
         val protein = n.manualProtein?.toDouble() ?: autoProtein ?: kcal * 0.25 / 4
-        val fat = kcal * 0.25 / 9
-        val carbs = ((kcal - protein * 4 - fat * 9) / 4).coerceAtLeast(0.0)
+        val fat = n.manualFat?.toDouble() ?: (kcal * 0.25 / 9)
+        val carbs = n.manualCarbs?.toDouble() ?: ((kcal - protein * 4 - fat * 9) / 4).coerceAtLeast(0.0)
         return Targets(kcal.roundToInt(), protein.roundToInt(), carbs.roundToInt(), fat.roundToInt(), t, n.manualKcal != null, n.manualProtein != null)
     }
 

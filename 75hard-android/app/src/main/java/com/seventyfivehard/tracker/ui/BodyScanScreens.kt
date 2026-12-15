@@ -103,7 +103,7 @@ fun BodyScansScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Mo
         }
 
         Spacer(Modifier.height(10.dp))
-        Panel(onClick = { nav.push(Routes.COACH) }) {
+        Panel(onClick = { nav.push(Routes.coach("body")) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBubble(Icons.Filled.AutoAwesome, MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(12.dp))

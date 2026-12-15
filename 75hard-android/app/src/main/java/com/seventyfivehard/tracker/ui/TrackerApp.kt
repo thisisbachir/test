@@ -115,6 +115,8 @@ object Routes {
     const val CLOUD = "cloud"
     const val BODY_SCANS = "bodyscans"
     const val COACH = "coach"
+    /** The coach opened from an area: "food", "training", "body" or "recovery" (suggested questions differ). */
+    fun coach(topic: String) = "coach:$topic"
     fun bodyScan(id: Long) = "bodyscan:$id"
 }
 
@@ -125,11 +127,21 @@ fun TrackerApp(vm: TrackerViewModel) {
     val message by vm.messages.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var stack by rememberSaveable { mutableStateOf(listOf<String>()) }
+    // Each open screen keeps its saved state (scroll position, open sections, chosen page) while it's
+    // in the back stack, so going back returns exactly where you left. Dropped when the screen closes.
+    val screens = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    fun keyOf(depth: Int, route: String) = "$depth:$route"
     val nav = remember {
         Nav(
             push = { stack = stack + it },
-            pop = { stack = stack.dropLast(1) },
-            goTab = { t -> stack = emptyList(); tab = t },
+            pop = {
+                stack.lastOrNull()?.let { screens.removeState(keyOf(stack.size, it)) }
+                stack = stack.dropLast(1)
+            },
+            goTab = { t ->
+                stack.forEachIndexed { i, r -> screens.removeState(keyOf(i + 1, r)) }
+                stack = emptyList(); tab = t
+            },
         )
     }
     val snackbar = remember { SnackbarHostState() }
@@ -176,12 +188,15 @@ fun TrackerApp(vm: TrackerViewModel) {
             snackbar = snackbar,
         ) { modifier ->
             val route = stack.lastOrNull()
+            val key = if (route != null) keyOf(stack.size, route) else "tab:${tab.name}"
             AnimatedContent(
-                targetState = route to tab,
+                targetState = Triple(key, route, tab),
                 transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
                 label = "screen",
-            ) { (r, t) ->
-                if (r != null) RouteScreen(r, vm, data, today, modifier) else TabScreen(t, vm, data, today, modifier)
+            ) { (k, r, t) ->
+                screens.SaveableStateProvider(k) {
+                    if (r != null) RouteScreen(r, vm, data, today, modifier) else TabScreen(t, vm, data, today, modifier)
+                }
             }
         }
     }
@@ -274,7 +289,7 @@ fun RouteScreen(route: String, vm: TrackerViewModel, data: AppData, today: Local
         Routes.PLAN -> PlanScreen(vm, data, today, modifier)
         Routes.CLOUD -> CloudScreen(vm, modifier)
         Routes.BODY_SCANS -> BodyScansScreen(vm, data, modifier)
-        Routes.COACH -> CoachScreen(vm, data, today, modifier)
+        "coach" -> CoachScreen(vm, data, today, modifier, topic = arg)
         "bodyscan" -> BodyScanScreen(vm, data, arg.toLong(), modifier)
         else -> {
             val nav = LocalNav.current
