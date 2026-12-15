@@ -98,7 +98,7 @@ object ShareCard {
         c.drawRoundRect(RectF(pad, top, pad + 220f, top + 12f), 6f, 6f, bar)
 
         // Headline: big, upper case, sized to fit, gradient fill, up to two lines.
-        val head = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; letterSpacing = -0.02f }.shadowIfPhoto()
+        val head = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; letterSpacing = -0.02f }
         val words = spec.headline.trim().uppercase().ifEmpty { "WORKOUT DONE" }
         val lines = splitInTwo(words, head, textW)
         var size = 190f
@@ -107,7 +107,13 @@ object ShareCard {
         fun headerBottom(sz: Float) = top + 70f + sz * 0.85f + lines.size * sz * 0.98f + 88f
         while (size > 70f && (lines.any { head.measureText(it) > textW } || headerBottom(size) > boxTop - 60f)) { size -= 4f; head.textSize = size }
         var y = top + 70f + size * 0.85f
+        // Over a photo, a soft dark copy behind the headline (a shadow layer would take the gradient's colour).
+        val headShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = bold; letterSpacing = -0.02f; color = 0x8C000000.toInt()
+            maskFilter = android.graphics.BlurMaskFilter(18f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
         lines.forEach { line ->
+            if (spec.photo != null) { headShadow.textSize = head.textSize; c.drawText(line, pad, y + 6f, headShadow) }
             head.shader = LinearGradient(pad, y - size, pad + textW, y, intArrayOf(0xFFFFFFFF.toInt(), 0xFFE9D5FF.toInt(), 0xFFA5F3FC.toInt()), null, Shader.TileMode.CLAMP)
             c.drawText(line, pad, y, head)
             y += size * 0.98f
