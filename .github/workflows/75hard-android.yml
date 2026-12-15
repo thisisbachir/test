@@ -31,7 +31,7 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest --tests 'com.seventyfivehard.tracker.domain.*' --tests 'com.seventyfivehard.tracker.data.*' assembleRelease
+          ./gradlew --no-daemon testDebugUnitTest --tests 'com.seventyfivehard.tracker.domain.*' --tests 'com.seventyfivehard.tracker.data.*' --tests 'com.seventyfivehard.tracker.program.*' --tests 'com.seventyfivehard.tracker.ui.AppStartTest' assembleRelease
           cp app/build/outputs/apk/release/app-release.apk 75hard.apk
 
       # Renders every main screen in light and dark mode for design review. Doesn't block the APK.
