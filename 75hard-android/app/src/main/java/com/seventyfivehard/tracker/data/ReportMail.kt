@@ -110,7 +110,7 @@ class ImapClient(
         val literalAt = mutableListOf<Int>()
         while (true) {
             val line = readLine()
-            val lit = Regex("\\{(\\d+)}$").find(line)?.groupValues?.get(1)?.toInt()
+            val lit = Regex("\\{(\\d+)\\}$").find(line)?.groupValues?.get(1)?.toInt()
             if (lit != null) {
                 literalAt += lines.size
                 lines += line
