@@ -40,9 +40,10 @@ class ScreenshotTest {
 
     private val today = LocalDate.of(2026, 12, 16)
 
-    private fun shot(name: String, dark: Boolean, content: @Composable (TrackerViewModel, AppData) -> Unit) {
+    private fun shot(name: String, dark: Boolean, fresh: Boolean = false, content: @Composable (TrackerViewModel, AppData) -> Unit) {
         val vm = TrackerViewModel(ApplicationProvider.getApplicationContext<Application>())
-        vm.update { SampleData.build(today) }
+        // fresh: what someone sees on first install, before logging anything.
+        vm.update { if (fresh) AppData() else SampleData.build(today) }
         // Live clocks (workout timer) tick forever; drive time by hand so waitForIdle can settle.
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -59,6 +60,34 @@ class ScreenshotTest {
     private fun tab(name: String, tab: Tab, dark: Boolean) = shot(name, dark) { vm, d ->
         AppScaffold(tab, {}, showTabs = true) { m -> TabScreen(tab, vm, d, today, m) }
     }
+
+    private fun freshTab(name: String, tab: Tab) = shot(name, false, fresh = true) { vm, d ->
+        AppScaffold(tab, {}, showTabs = true) { m -> TabScreen(tab, vm, d, today, m) }
+    }
+
+    private fun freshRoute(name: String, route: String) = shot(name, false, fresh = true) { vm, d ->
+        AppScaffold(Tab.TODAY, {}, showTabs = false) { m -> RouteScreen(route, vm, d, today, m) }
+    }
+
+    @Test fun freshToday() = freshTab("f01_today", Tab.TODAY)
+    @Test fun freshTrain() = freshTab("f02_train", Tab.TRAIN)
+    @Test fun freshFood() = freshTab("f03_food", Tab.FOOD)
+    @Test fun freshRead() = freshTab("f04_read", Tab.READ)
+    @Test fun freshProgress() = freshTab("f05_progress", Tab.PROGRESS)
+    @Test fun freshMore() = freshRoute("f06_more", Routes.MORE)
+    @Test fun freshBodyScans() = freshRoute("f07_body_scans", Routes.BODY_SCANS)
+    @Test fun freshPlan() = freshRoute("f08_plan", Routes.PLAN)
+    @Test fun freshFoodSettings() = freshRoute("f09_food_settings", Routes.FOOD_SETTINGS)
+    @Test fun freshChallenge() = freshRoute("f10_challenge", Routes.CHALLENGE)
+    @Test fun freshHabits() = freshRoute("f11_habits", Routes.HABITS)
+    @Test fun freshRoutine() = freshRoute("f12_routine", Routes.routine("UPPER_A"))
+    @Test fun freshSession() = shot("f13_session", false, fresh = true) { vm, d ->
+        val id = androidx.compose.runtime.remember { vm.openSession(today, "UPPER_A") }
+        AppScaffold(Tab.TODAY, {}, showTabs = false) { m -> RouteScreen(Routes.session(id), vm, d, today, m) }
+    }
+    @Test fun freshRetention() = freshRoute("f14_retention", Routes.RETENTION)
+    @Test fun freshWeight() = freshRoute("f15_weight", Routes.WEIGHT)
+    @Test fun freshMilestones() = freshRoute("f16_milestones", Routes.MILESTONES)
 
     private fun route(name: String, route: (AppData) -> String, dark: Boolean) = shot(name, dark) { vm, d ->
         AppScaffold(Tab.TODAY, {}, showTabs = false) { m -> RouteScreen(route(d), vm, d, today, m) }
