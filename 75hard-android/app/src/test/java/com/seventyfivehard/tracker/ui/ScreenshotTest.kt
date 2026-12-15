@@ -133,6 +133,8 @@ class ScreenshotTest {
     @Test fun routineEditLight() = route("27_routine_edit", { Routes.routineEdit("LOWER_A") }, false)
     @Test fun libraryLight() = route("28_library", { Routes.library("r:UPPER_A") }, false)
     @Test fun libraryDark() = route("28_library", { Routes.library() }, true)
+    @Test fun coachLight() = route("34_coach", { Routes.COACH }, false)
+    @Test fun coachDark() = route("34_coach", { Routes.COACH }, true)
     @Test fun bodyScansLight() = route("32_body_scans", { Routes.BODY_SCANS }, false)
     @Test fun bodyScanLight() = route("33_body_scan", { d -> Routes.bodyScan(d.bodyScans.last().id) }, false)
     @Test fun bodyScanDark() = route("33_body_scan", { d -> Routes.bodyScan(d.bodyScans.last().id) }, true)
