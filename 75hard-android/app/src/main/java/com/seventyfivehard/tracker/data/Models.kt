@@ -125,6 +125,13 @@ data class TrainingData(
     val pelvic: Map<String, Int> = emptyMap(),
     /** Dates with a football game. */
     val football: Set<String> = emptySet(),
+    /** Bar weight and the plates you have (kg, one of each size per side is enough), for plate math. */
+    val barKg: Double = 20.0,
+    val plates: List<Double> = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25),
+    /** Show the reps-in-reserve column on sets. */
+    val trackRir: Boolean = true,
+    /** Workout screen: one exercise at a time (true) or the whole list. */
+    val focusMode: Boolean = true,
     /** Days where you picked a different workout: ISO date -> SessionDay name, "POSTURE" or "REST". */
     val dayPlan: Map<String, String> = emptyMap(),
     /** Guided practices finished (ids from Practices), keyed by ISO date. */
@@ -161,6 +168,8 @@ data class SetLog(
     /** Reps, or seconds for timed exercises. */
     val reps: Int? = null,
     val done: Boolean = false,
+    /** Reps in reserve: how many more you could have done (0 = none left). Optional. */
+    val rir: Int? = null,
 )
 
 // ---------------------------------------------------------------- Retention

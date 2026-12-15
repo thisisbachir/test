@@ -37,6 +37,8 @@ data class Exercise(
     val cue: String = "",
     /** Optional link (e.g. Bilibili) opened outside the app. */
     val videoUrl: String? = null,
+    /** Loaded on a barbell: gets plate math and warm-up sets. */
+    val barbell: Boolean = false,
 ) {
     val increment: Double get() = if (lift == Lift.HEAVY_LOWER) 5.0 else 2.5
     val weighted: Boolean get() = lift != Lift.BODYWEIGHT
@@ -118,7 +120,7 @@ object Program {
         Session(
             SessionDay.UPPER_A,
             listOf(
-                Exercise("bench_press", "Barbell bench press", 4, 6, 8, 150, Lift.UPPER),
+                Exercise("bench_press", "Barbell bench press", 4, 6, 8, 150, Lift.UPPER, barbell = true),
                 Exercise("chest_supported_row", "Chest-supported row", 4, 8, 10, 120, Lift.UPPER),
                 Exercise("db_shoulder_press", "Seated DB shoulder press", 3, 8, 10, 90, Lift.UPPER),
                 Exercise("lat_pulldown", "Lat pulldown", 3, 10, 12, 90, Lift.UPPER),
@@ -135,8 +137,8 @@ object Program {
         Session(
             SessionDay.LOWER_A,
             listOf(
-                Exercise("back_squat", "Back squat", 4, 6, 8, 150, Lift.HEAVY_LOWER),
-                Exercise("romanian_deadlift", "Romanian deadlift", 3, 8, 10, 120, Lift.LOWER),
+                Exercise("back_squat", "Back squat", 4, 6, 8, 150, Lift.HEAVY_LOWER, barbell = true),
+                Exercise("romanian_deadlift", "Romanian deadlift", 3, 8, 10, 120, Lift.LOWER, barbell = true),
                 Exercise("bulgarian_split_squat", "Bulgarian split squat", 3, 8, 8, 90, Lift.LOWER, perSide = true),
                 Exercise("lying_leg_curl", "Lying leg curl", 3, 10, 12, 60, Lift.LOWER),
                 Exercise("standing_calf_raise", "Standing calf raise", 3, 12, 15, 60, Lift.LOWER),
@@ -167,9 +169,9 @@ object Program {
         Session(
             SessionDay.LOWER_B,
             listOf(
-                Exercise("deadlift", "Trap-bar or conventional deadlift", 4, 5, 5, 180, Lift.HEAVY_LOWER),
+                Exercise("deadlift", "Trap-bar or conventional deadlift", 4, 5, 5, 180, Lift.HEAVY_LOWER, barbell = true),
                 Exercise("leg_press", "Leg press", 3, 10, 12, 120, Lift.LOWER),
-                Exercise("hip_thrust", "Barbell hip thrust", 3, 8, 10, 90, Lift.LOWER),
+                Exercise("hip_thrust", "Barbell hip thrust", 3, 8, 10, 90, Lift.LOWER, barbell = true),
                 Exercise("leg_extension", "Leg extension", 2, 12, 15, 60, Lift.LOWER),
                 Exercise("seated_calf_raise", "Seated calf raise", 3, 15, 15, 60, Lift.LOWER),
             ),

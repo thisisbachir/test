@@ -21,6 +21,7 @@ import com.seventyfivehard.tracker.data.Milestone
 import com.seventyfivehard.tracker.data.RetentionData
 import com.seventyfivehard.tracker.data.RetentionDay
 import com.seventyfivehard.tracker.data.SetLog
+import com.seventyfivehard.tracker.data.TrainingData
 import com.seventyfivehard.tracker.data.WeeklyReview
 import com.seventyfivehard.tracker.data.WorkoutSession
 import com.seventyfivehard.tracker.domain.Life
@@ -153,8 +154,23 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun finishSession(id: Long) {
-        updateSession(id) { it.copy(finished = true, finishedAt = System.currentTimeMillis()) }
+        updateSession(id) { s ->
+            // A workout logged for another day has no real clock time: keep no duration rather than a wrong one.
+            if (s.date == LocalDate.now().toString()) s.copy(finished = true, finishedAt = System.currentTimeMillis())
+            else s.copy(finished = true, startedAt = null, finishedAt = null)
+        }
         skipRest()
+    }
+
+    fun updateTraining(transform: (TrainingData) -> TrainingData) = repo.update { it.copy(training = transform(it.training)) }
+
+    /** Moves a workout to another date (e.g. logged on the wrong day); its week number follows. */
+    fun moveSession(id: Long, date: LocalDate) = repo.update { d ->
+        val week = Training.week(d.training, date)
+        d.copy(training = d.training.copy(sessions = d.training.sessions.map {
+            if (it.id == id) it.copy(date = date.toString(), week = week, startedAt = if (date == LocalDate.now()) it.startedAt else null,
+                finishedAt = if (date == LocalDate.now()) it.finishedAt else null) else it
+        }))
     }
 
     /** Pick what [date] holds: a routine, posture or rest. Choosing the weekly split's own plan clears the change. */
@@ -235,7 +251,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     fun extendRest(seconds: Int) {
         val cur = _rest.value ?: return
         val endsAt = cur.endsAt + seconds * 1000L
-        _rest.value = cur.copy(endsAt = endsAt, totalSec = cur.totalSec + seconds)
+        _rest.value = cur.copy(endsAt = endsAt, totalSec = (cur.totalSec + seconds).coerceAtLeast(1))
         Feedback.showRestCountdown(getApplication(), ((endsAt - SystemClock.elapsedRealtime()) / 1000).toInt(), cur.label)
     }
 

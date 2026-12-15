@@ -71,10 +71,38 @@ fun TrainScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile("${week.size}/4", "workouts", Modifier.weight(1f))
             StatTile(formatVolume(week.sumOf { Training.volume(it) }), "lifted", Modifier.weight(1f))
-            StatTile("${week.sumOf { Training.doneSetCount(it) }}", "sets", Modifier.weight(1f))
+            val streak = remember(t.sessions, today) { Training.weekStreak(t, today) }
+            StatTile("$streak", if (streak == 1) "week streak" else "weeks in a row", Modifier.weight(1f))
         }
 
-        SectionLabel("Routines")
+        var pastDate by remember { mutableStateOf<LocalDate?>(null) }
+        val context = LocalContext.current
+        SectionLabel("Routines", action = "Log a past workout", onAction = {
+            val y = today.minusDays(1)
+            DatePickerDialog(context, { _, yy, m, d -> pastDate = LocalDate.of(yy, m + 1, d) }, y.year, y.monthValue - 1, y.dayOfMonth).apply {
+                datePicker.maxDate = System.currentTimeMillis()
+            }.show()
+        })
+        pastDate?.let { date ->
+            AlertDialog(
+                onDismissRequest = { pastDate = null },
+                title = { Text("Which workout on ${date.format(shortDay)}?") },
+                text = {
+                    Column {
+                        SessionDay.entries.forEach { d ->
+                            ListRow(d.title, subtitle = d.focus, onClick = {
+                                pastDate = null
+                                nav.push(Routes.session(vm.openSession(date, d)))
+                            })
+                        }
+                        Text("Tick the sets you did, then Finish. Duration isn't recorded for past days.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                confirmButton = {},
+                dismissButton = { TextButton(onClick = { pastDate = null }) { Text("Cancel") } },
+            )
+        }
         val todayDay = Training.gymDay(t, today)
         SessionDay.entries.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -97,6 +125,7 @@ fun TrainScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
 
         val history = remember(t.sessions) { t.sessions.filter { it.finished }.sortedWith(compareByDescending<WorkoutSession> { it.date }.thenByDescending { it.id }) }
         SectionLabel("Muscles this week")
+        RecoveryInsight(data, today)
         MuscleCard(data, today)
         Panel(padding = 8.dp) {
             val prs = remember(t.sessions) { Training.personalBests(t) }
@@ -330,6 +359,15 @@ fun WorkoutSummaryScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, m
                 Icon(Icons.Filled.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Edit the logged sets")
             }
         }
+        val context = LocalContext.current
+        TextButton(onClick = {
+            val d = LocalDate.parse(s.date)
+            DatePickerDialog(context, { _, y, m, dd -> vm.moveSession(s.id, LocalDate.of(y, m + 1, dd)) }, d.year, d.monthValue - 1, d.dayOfMonth).apply {
+                datePicker.maxDate = System.currentTimeMillis()
+            }.show()
+        }) {
+            Icon(Icons.Filled.EditCalendar, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Move to another date")
+        }
     }
 }
 
@@ -406,6 +444,38 @@ fun ProgramScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifie
                 DatePickerDialog(context, { _, y, m, d -> vm.setProgramStart(LocalDate.of(y, m + 1, d)) },
                     start.year, start.monthValue - 1, start.dayOfMonth).show()
             }) { Text("Change start date") }
+        }
+
+        SectionLabel("Workout screen")
+        Panel(padding = 8.dp) {
+            val t = data.training
+            SwitchRow("One exercise at a time", "Big focus view with Prev and Next. Off: every exercise in one list.", t.focusMode) { on ->
+                vm.updateTraining { it.copy(focusMode = on) }
+            }
+            RowDivider(inset = 8.dp)
+            SwitchRow("Reps in reserve (RIR)", "How many more reps you had left, per set. The program aims for 1-2.", t.trackRir) { on ->
+                vm.updateTraining { it.copy(trackRir = on) }
+            }
+        }
+
+        SectionLabel("Your gym")
+        Panel {
+            val t = data.training
+            var bar by remember(t.barKg) { mutableStateOf(Training.formatKg(t.barKg)) }
+            NumField("Bar weight", bar, { v -> bar = v; v.toDoubleOrNull()?.takeIf { it in 5.0..40.0 }?.let { kg -> vm.updateTraining { it.copy(barKg = kg) } } },
+                Modifier.fillMaxWidth(), suffix = "kg")
+            Text("Plates you have", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25, 0.5).forEach { p ->
+                    val on = p in t.plates
+                    FilterChip(selected = on, onClick = {
+                        vm.updateTraining { it.copy(plates = if (on) it.plates - p else (it.plates + p).sortedDescending()) }
+                    }, label = { Text("${Training.formatKg(p)} kg") })
+                }
+            }
+            Text("Used for the plates-per-side line on barbell lifts and the warm-up sets.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         }
 
         SectionLabel("12 weeks")
@@ -537,5 +607,20 @@ fun PlanPickerSheet(data: AppData, date: LocalDate, onPick: (PlanDay) -> Unit, o
                 }
             }
         }
+    }
+}
+
+@Composable
+fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { onChange(!checked) }.padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }

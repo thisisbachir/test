@@ -3,12 +3,21 @@ package com.seventyfivehard.tracker.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -79,10 +88,15 @@ private fun DrawScope.part(p: Part, origin: Offset, box: Size, color: Color) {
 
 /** Front and back figures side by side, each muscle coloured by this week's done vs planned sets. */
 @Composable
-fun BodyMap(ratios: Map<Muscle, Float>, modifier: Modifier = Modifier) {
-    val body = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f)
+fun BodyMap(ratios: Map<Muscle, Float>, modifier: Modifier = Modifier, showLabels: Boolean = true) {
     val empty = MaterialTheme.colorScheme.outlineVariant
-    val colors = Muscle.entries.associateWith { muscleColor(ratios[it] ?: 0f, empty) }
+    BodyFigure(Muscle.entries.associateWith { muscleColor(ratios[it] ?: 0f, empty) }, modifier, showLabels)
+}
+
+/** The two figures with each muscle in the given colour. */
+@Composable
+fun BodyFigure(colors: Map<Muscle, Color>, modifier: Modifier = Modifier, showLabels: Boolean = true) {
+    val body = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f)
     Column(modifier) {
         Canvas(Modifier.fillMaxWidth().aspectRatio(1.15f)) {
             val box = Size(size.width / 2, size.height)
@@ -91,7 +105,7 @@ fun BodyMap(ratios: Map<Muscle, Float>, modifier: Modifier = Modifier) {
                 parts.forEach { part(it, origin, box, colors.getValue(it.muscle!!)) }
             }
         }
-        Row(Modifier.fillMaxWidth()) {
+        if (showLabels) Row(Modifier.fillMaxWidth()) {
             Text("Front", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Back", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
@@ -126,11 +140,20 @@ fun MuscleCard(data: AppData, today: LocalDate) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MuscleMapScreen(data: AppData, today: LocalDate, modifier: Modifier = Modifier) {
     val (done, planned) = remember(data.training.sessions, today) { weekRatios(data, today) }
     val ratios = Muscle.entries.associateWith { m -> ((done[m] ?: 0.0) / (planned[m] ?: 1.0).coerceAtLeast(1.0)).toFloat() }
-    DetailScreen("Muscles this week", modifier, subtitle = "Sets done vs the program's plan, Monday to Sunday") {
+    var recovery by rememberSaveable { mutableStateOf(false) }
+    DetailScreen("Muscles", modifier, subtitle = if (recovery) "What's recovering, ready, or waiting for work" else "Sets done vs the program's plan, Monday to Sunday") {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+            SegmentedButton(selected = !recovery, onClick = { recovery = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("This week") }
+            SegmentedButton(selected = recovery, onClick = { recovery = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Recovery") }
+        }
+        if (recovery) {
+            RecoveryView(data, today)
+        } else {
         Panel {
             BodyMap(ratios, Modifier.fillMaxWidth())
             Spacer(Modifier.height(10.dp))
@@ -157,7 +180,104 @@ fun MuscleMapScreen(data: AppData, today: LocalDate, modifier: Modifier = Modifi
                 }
             }
         }
+        }
     }
+}
+
+enum class Readiness(val label: String) { RECOVERING("Recovering"), READY("Ready"), UNTRAINED("Waiting for work") }
+
+/** Under 2 days since a muscle worked: recovering. Up to a week: ready. Longer, or never: waiting for work. */
+fun readiness(last: LocalDate?, today: LocalDate): Readiness {
+    val days = last?.let { java.time.temporal.ChronoUnit.DAYS.between(it, today) } ?: return Readiness.UNTRAINED
+    return when {
+        days < 2 -> Readiness.RECOVERING
+        days < 7 -> Readiness.READY
+        else -> Readiness.UNTRAINED
+    }
+}
+
+@Composable
+private fun readinessColor(r: Readiness): Color = when (r) {
+    Readiness.RECOVERING -> Holo.bright[2]
+    Readiness.READY -> Holo.bright[1]
+    Readiness.UNTRAINED -> MaterialTheme.colorScheme.outlineVariant
+}
+
+@Composable
+private fun RecoveryView(data: AppData, today: LocalDate) {
+    val last = remember(data.training.sessions) { Training.lastTrained(data.training) }
+    val states = Muscle.entries.associateWith { readiness(last[it], today) }
+    val colors = states.mapValues { (_, r) -> readinessColor(r) }
+    Panel {
+        BodyFigure(colors, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Readiness.entries.forEach { Legend(readinessColor(it), it.label) }
+        }
+    }
+    Text("Recovering: worked in the last 2 days. Ready: 2-6 days ago. Waiting: a week or more.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+    Panel(padding = 12.dp) {
+        Muscle.entries.sortedWith(compareBy({ states.getValue(it).ordinal }, { it.ordinal })).forEach { m ->
+            val d = last[m]
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(12.dp)) { drawCircle(colors.getValue(m)) }
+                Spacer(Modifier.width(10.dp))
+                Text(m.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(
+                    when (val days = d?.let { java.time.temporal.ChronoUnit.DAYS.between(it, today) }) {
+                        null -> "Not yet"
+                        0L -> "Today"
+                        1L -> "Yesterday"
+                        else -> "$days days ago"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** Train tab nudge: the muscle that has waited longest, and the planned session that works it. */
+@Composable
+fun RecoveryInsight(data: AppData, today: LocalDate) {
+    val t = data.training
+    if (t.sessions.none { it.finished } || Training.week(t, today) < 1) return
+    val last = remember(t.sessions) { Training.lastTrained(t) }
+    val planned = remember { Training.plannedMuscleSets() }
+    val waiting = Muscle.entries
+        .filter { readiness(last[it], today) == Readiness.UNTRAINED && (planned[it] ?: 0.0) >= 4 }
+        .maxByOrNull { planned[it] ?: 0.0 } ?: return
+    val days = last[waiting]?.let { java.time.temporal.ChronoUnit.DAYS.between(it, today) }
+    val next = Training.nextSessionFor(t, waiting, today)
+    val nav = LocalNav.current
+    Panel(onClick = { nav.push(Routes.MUSCLES) }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBubble(Icons.Filled.AccessibilityNew, Holo.bright[1], size = 40.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Your ${waiting.label.lowercase()} " + (if (days == null) "haven't been trained yet" else "haven't had work in $days days"),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    next?.let { (d, day) -> "${day.title} ${if (d == today) "today" else "on " + d.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }} takes care of that." }
+                        ?: "Nothing planned this week works them as a main mover.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** A friendly sense of scale for a big total. */
+fun liftedComparison(kg: Double): String? = when {
+    kg >= 150_000 -> "About ${"%.1f".format(kg / 150_000)} blue whales"
+    kg >= 6_000 -> "About ${(kg / 6_000).roundToInt()} African elephants"
+    kg >= 1_500 -> "About ${(kg / 1_500).roundToInt()} cars"
+    else -> null
 }
 
 private fun fmtSets(x: Double) = if (x == x.roundToInt().toDouble()) "${x.roundToInt()}" else "%.1f".format(x)
@@ -179,9 +299,26 @@ fun RecordsScreen(data: AppData, modifier: Modifier = Modifier) {
     val bests = remember(data.training.sessions) { Training.personalBests(data.training) }
     val recentFrom = LocalDate.now().minusDays(14)
     DetailScreen("Personal records", modifier, subtitle = "Your best set and estimated 1-rep max for each lift") {
+        val life = remember(data.training.sessions) { Training.lifetime(data.training) }
+        val streak = remember(data.training.sessions) { Training.weekStreak(data.training, LocalDate.now()) }
+        if (life.workouts > 0) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile(formatVolume(life.kg), "lifted in total", Modifier.weight(1f))
+                StatTile("${life.workouts}", "workouts", Modifier.weight(1f))
+                StatTile("$streak", if (streak == 1) "week streak" else "weeks in a row", Modifier.weight(1f))
+            }
+            Text(
+                listOfNotNull("${life.sets} sets", if (life.minutes > 0) "${life.minutes / 60} h ${life.minutes % 60} min" else null, liftedComparison(life.kg))
+                    .joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+            )
+        }
         if (bests.isEmpty()) {
             EmptyState(Icons.Filled.EmojiEvents, "No records yet", "Finish a workout and your best sets show up here.")
         } else {
+            SectionLabel("Best lifts")
             Panel(padding = 8.dp) {
                 bests.forEachIndexed { i, b ->
                     val ex = Program.exercise(b.exerciseId)

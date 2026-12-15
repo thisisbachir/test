@@ -257,6 +257,115 @@ object Training {
         PersonalBest(ex.id, top.best, top.date, e1?.first, e1?.second, points.lastOrNull { it.pr }?.date, points.size)
     }.sortedWith(compareByDescending<PersonalBest> { it.lastPr ?: it.bestDate }.thenBy { it.exerciseId })
 
+    // ------------------------------------------------------------ in the gym
+
+    data class Plates(val perSide: List<Double>, val leftover: Double)
+
+    /**
+     * Plates per side to load [totalKg] on a bar of [barKg], largest first, using each size as often
+     * as needed. [leftover] is the weight (total, both sides) that couldn't be made with these plates.
+     */
+    fun plates(totalKg: Double, barKg: Double, sizes: List<Double>): Plates? {
+        if (totalKg <= barKg) return null
+        var side = (totalKg - barKg) / 2
+        val out = mutableListOf<Double>()
+        for (p in sizes.filter { it > 0 }.sortedDescending()) {
+            while (side + 1e-9 >= p) {
+                out += p
+                side -= p
+            }
+        }
+        return Plates(out, if (side < 1e-6) 0.0 else side * 2)
+    }
+
+    /** Ramp-up sets before the first work set: the empty bar, then about 50% and 75% of the work weight. */
+    fun warmups(workKg: Double, barKg: Double): List<SetLog> {
+        if (workKg < barKg + 15) return emptyList()
+        val sets = mutableListOf(SetLog(barKg, 10))
+        listOf(0.5 to 5, 0.75 to 3).forEach { (pct, reps) ->
+            val kg = roundTo(workKg * pct).coerceAtLeast(barKg)
+            if (kg > sets.last().kg!! && kg < workKg) sets += SetLog(kg, reps)
+        }
+        return sets
+    }
+
+    enum class RecordKind(val label: String) { HEAVIEST("Heaviest yet"), E1RM("Best e1RM"), REPS("Most reps at this weight") }
+
+    /**
+     * What a ticked set beats: every earlier session plus the sets before it in this session.
+     * Empty for the very first time you do an exercise (nothing to beat yet).
+     */
+    fun setRecords(t: TrainingData, session: WorkoutSession, exerciseId: String, index: Int): List<RecordKind> {
+        val log = session.exercises.firstOrNull { it.exerciseId == exerciseId } ?: return emptyList()
+        val set = log.sets.getOrNull(index)?.takeIf { it.done } ?: return emptyList()
+        val past = history(t, exerciseId, session)
+        if (past.isEmpty()) return emptyList()
+        val earlier = past.flatMap { doneSets(it.second) } + log.sets.take(index).filter { it.done }
+        val out = mutableListOf<RecordKind>()
+        val kg = set.kg
+        val bestKg = earlier.mapNotNull { it.kg }.maxOrNull()
+        if (kg != null && kg > 0 && bestKg != null && kg > bestKg) out += RecordKind.HEAVIEST
+        val e1 = e1rm(set)
+        val bestE1 = earlier.mapNotNull { e1rm(it) }.maxOrNull()
+        if (e1 != null && bestE1 != null && e1 > bestE1 + 1e-9) out += RecordKind.E1RM
+        val reps = set.reps ?: 0
+        val sameLoad = earlier.filter { (it.kg ?: 0.0) >= (kg ?: 0.0) }.mapNotNull { it.reps }.maxOrNull()
+        if (RecordKind.HEAVIEST !in out && sameLoad != null && reps > sameLoad) out += RecordKind.REPS
+        return out
+    }
+
+    /** Plain-language label for reps in reserve. */
+    fun rirLabel(rir: Int): String = when (rir) {
+        0 -> "Nothing left: couldn't do another rep"
+        1 -> "One more at most"
+        2 -> "Two left: the sweet spot"
+        3 -> "Three left: a bit easy"
+        else -> "Four or more left: too easy"
+    }
+
+    // ------------------------------------------------------------ stats
+
+    data class Lifetime(val workouts: Int, val sets: Int, val kg: Double, val minutes: Int)
+
+    fun lifetime(t: TrainingData): Lifetime {
+        val done = t.sessions.filter { it.finished }
+        return Lifetime(done.size, done.sumOf { doneSetCount(it) }, done.sumOf { volume(it) }, done.sumOf { minutes(it, 0) ?: 0 })
+    }
+
+    /** Weeks in a row (Monday to Sunday) with at least one finished workout, counting back from this week or last. */
+    fun weekStreak(t: TrainingData, today: LocalDate): Int {
+        val weeks = t.sessions.filter { it.finished }.map { LocalDate.parse(it.date).let { d -> d.minusDays(d.dayOfWeek.value - 1L) } }.toSet()
+        var monday = today.minusDays(today.dayOfWeek.value - 1L)
+        if (monday !in weeks) monday = monday.minusWeeks(1)
+        var n = 0
+        while (monday in weeks) {
+            n++
+            monday = monday.minusWeeks(1)
+        }
+        return n
+    }
+
+    /** The last date each muscle did a done set (as main mover or helper). */
+    fun lastTrained(t: TrainingData): Map<Muscle, LocalDate> {
+        val out = mutableMapOf<Muscle, LocalDate>()
+        t.sessions.forEach { s ->
+            val date = LocalDate.parse(s.date)
+            s.exercises.filter { log -> log.sets.any { it.done } }.forEach { log ->
+                val work = Muscles.byExercise[log.exerciseId] ?: return@forEach
+                (work.primary + work.secondary).forEach { m -> if (out[m]?.isBefore(date) != false) out[m] = date }
+            }
+        }
+        return out
+    }
+
+    /** The next planned gym day from [from] (inclusive, within a week) whose session works [muscle] as a main mover. */
+    fun nextSessionFor(t: TrainingData, muscle: Muscle, from: LocalDate): Pair<LocalDate, SessionDay>? =
+        (0L..6L).map { from.plusDays(it) }.firstNotNullOfOrNull { d ->
+            val day = gymDay(t, d) ?: return@firstNotNullOfOrNull null
+            val works = Program.sessions.getValue(day).exercises.any { muscle in (Muscles.byExercise[it.id]?.primary ?: emptyList()) }
+            if (works) d to day else null
+        }
+
     fun pelvicSets(t: TrainingData, date: LocalDate): Int = t.pelvic[date.toString()] ?: 0
 
     fun formatKg(kg: Double): String =

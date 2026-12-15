@@ -231,4 +231,62 @@ class TrainingTest {
         val hang = Training.personalBests(t2).first { it.exerciseId == "dead_hang" }
         assertNull(hang.e1rm)
     }
+
+    @Test fun plateMath() {
+        val sizes = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25)
+        assertEquals(listOf(25.0, 5.0, 2.5), Training.plates(85.0, 20.0, sizes)!!.perSide)
+        assertEquals(listOf(25.0, 25.0, 25.0, 10.0, 2.5), Training.plates(195.0, 20.0, sizes)!!.perSide)
+        assertNull(Training.plates(20.0, 20.0, sizes))
+        val odd = Training.plates(61.0, 20.0, sizes)!!
+        assertEquals(listOf(20.0), odd.perSide)
+        assertEquals(1.0, odd.leftover, 1e-9) // 20.5 kg a side: 20 kg plate, 0.5 kg a side can't be made
+    }
+
+    @Test fun warmupsRampToTheWorkWeight() {
+        val w = Training.warmups(85.0, 20.0)
+        assertEquals(listOf(20.0, 42.5, 65.0), w.map { it.kg }) // 75% of 85 = 63.75, rounded to 65
+        assertEquals(listOf(10, 5, 3), w.map { it.reps })
+        assertTrue(Training.warmups(30.0, 20.0).isEmpty())
+    }
+
+    @Test fun liveRecordsCompareWithEverythingBefore() {
+        val first = benchSession(1, "2026-12-07", 60.0 to 8, 60.0 to 8)
+        val today = WorkoutSession(2, "2026-12-14", SessionDay.UPPER_A.name, 2, exercises = listOf(
+            ExerciseLog("bench_press", listOf(SetLog(62.5, 8, done = true), SetLog(62.5, 9, done = true), SetLog(60.0, 7, done = true), SetLog(60.0, 9))),
+        ))
+        val t2 = TrainingData(sessions = listOf(first, today))
+        val r0 = Training.setRecords(t2, today, "bench_press", 0)
+        assertTrue(Training.RecordKind.HEAVIEST in r0)
+        assertTrue(Training.RecordKind.E1RM in r0)
+        // Same weight as set 1, one more rep: no longer heaviest, but best e1RM and most reps at 62.5.
+        val r1 = Training.setRecords(t2, today, "bench_press", 1)
+        assertEquals(listOf(Training.RecordKind.E1RM, Training.RecordKind.REPS), r1)
+        assertTrue(Training.setRecords(t2, today, "bench_press", 2).isEmpty())
+        assertTrue(Training.setRecords(t2, today, "bench_press", 3).isEmpty()) // not ticked
+        assertTrue(Training.setRecords(TrainingData(sessions = listOf(first)), first, "bench_press", 0).isEmpty()) // first time ever
+    }
+
+    @Test fun streakAndLifetime() {
+        val s1 = benchSession(1, "2026-11-30", 60.0 to 8).copy(finished = true)
+        val s2 = benchSession(2, "2026-12-07", 60.0 to 8).copy(finished = true)
+        val s3 = benchSession(3, "2026-12-09", 60.0 to 8).copy(finished = true)
+        val t2 = TrainingData(sessions = listOf(s1, s2, s3))
+        assertEquals(2, Training.weekStreak(t2, LocalDate.of(2026, 12, 10)))
+        // Mid-week with nothing yet this week: last week's streak still counts.
+        assertEquals(2, Training.weekStreak(t2, LocalDate.of(2026, 12, 15)))
+        assertEquals(0, Training.weekStreak(t2, LocalDate.of(2026, 12, 28)))
+        val life = Training.lifetime(t2)
+        assertEquals(3, life.workouts)
+        assertEquals(3 * 480.0, life.kg, 0.001)
+    }
+
+    @Test fun recoveryKnowsWhenEachMuscleLastWorked() {
+        val t2 = TrainingData(sessions = listOf(benchSession(1, "2026-12-07", 60.0 to 8)))
+        val last = Training.lastTrained(t2)
+        val m = com.seventyfivehard.tracker.program.Muscle.entries.associateBy { it.name }
+        assertEquals(dec7, last[m["CHEST"]])
+        assertNull(last[m["HAMSTRINGS"]])
+        // From Monday 8 Dec (Tuesday), the next session with hamstrings as a main mover is Lower A on Wednesday.
+        assertEquals(dec7.plusDays(2) to SessionDay.LOWER_A, Training.nextSessionFor(t, m["HAMSTRINGS"]!!, dec7.plusDays(1)))
+    }
 }
