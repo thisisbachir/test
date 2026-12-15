@@ -143,7 +143,7 @@ class ScreenshotTest {
             java.io.FileOutputStream("build/screenshots/$name.png").use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         }
         val long = ShareCard.render(ctx, ShareCard.Spec("One more in the bank", "Lower B: hinge and single-leg focus", "Sunday 13 December",
-            listOf("1h 05m" to "time", "12.3" to "tonnes lifted"), null, false))
+            listOf("1h 05m" to "time", "12.3" to "tonnes lifted", "4" to "new records"), "New record: Romanian deadlift 120 kg × 8", false))
         java.io.FileOutputStream("build/screenshots/37_share_long.png").use { long.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 

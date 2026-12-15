@@ -58,7 +58,14 @@ object ShareCard {
 
         val pad = 88f
         val textW = W - 2 * pad
-        val top = if (spec.story) 360f else 170f
+        val top = if (spec.story) 360f else 150f
+        // Laid out from the bottom up so nothing can overlap: wordmark, record note, stats.
+        val markY = h - (if (spec.story) 200f else 100f)
+        val boxH = 230f
+        val stats = spec.stats.take(3)
+        val noteY = spec.note?.let { markY - 100f }
+        val boxBottom = (noteY?.let { it - 70f } ?: (markY - 90f))
+        val boxTop = if (stats.isEmpty()) boxBottom else if (spec.story) minOf(h * 0.58f, boxBottom - boxH) else boxBottom - boxH
 
         // Thin holographic bar above the headline.
         val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -72,7 +79,9 @@ object ShareCard {
         val lines = splitInTwo(words, head, textW)
         var size = 190f
         head.textSize = size
-        while (size > 70f && lines.any { head.measureText(it) > textW }) { size -= 4f; head.textSize = size }
+        // Headline block height for a size: bar gap, lines, then routine and date.
+        fun headerBottom(sz: Float) = top + 70f + sz * 0.85f + lines.size * sz * 0.98f + 88f
+        while (size > 70f && (lines.any { head.measureText(it) > textW } || headerBottom(size) > boxTop - 60f)) { size -= 4f; head.textSize = size }
         var y = top + 70f + size * 0.85f
         lines.forEach { line ->
             head.shader = LinearGradient(pad, y - size, pad + textW, y, intArrayOf(0xFFFFFFFF.toInt(), 0xFFE9D5FF.toInt(), 0xFFA5F3FC.toInt()), null, Shader.TileMode.CLAMP)
@@ -89,12 +98,9 @@ object ShareCard {
         c.drawText(spec.date, pad, y, sub)
 
         // Stats in glass boxes.
-        val stats = spec.stats.take(3)
         if (stats.isNotEmpty()) {
             val gap = 24f
             val boxW = (textW - gap * (stats.size - 1)) / stats.size
-            val boxH = 230f
-            val boxTop = if (spec.story) h * 0.58f else maxOf(y + 90f, h - 520f)
             val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1AFFFFFF }
             val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = 0x40FFFFFF }
             val value = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; color = 0xFFFFFFFF.toInt() }
@@ -109,10 +115,10 @@ object ShareCard {
                 c.drawText(v, x + 28f, boxTop + 112f, value)
                 c.drawText(ellipsize(l, label, boxW - 56f), x + 28f, boxTop + 180f, label)
             }
-            spec.note?.let { n ->
-                val note = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = medium; textSize = 38f; color = 0xFFFDE68A.toInt() }
-                c.drawText(ellipsize(n, note, textW), pad, boxTop + boxH + 80f, note)
-            }
+        }
+        if (spec.note != null && noteY != null) {
+            val note = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = medium; textSize = 38f; color = 0xFFFDE68A.toInt() }
+            c.drawText(ellipsize(spec.note, note, textW), pad, noteY, note)
         }
 
         // Wordmark.
@@ -120,7 +126,6 @@ object ShareCard {
         val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(pad, 0f, pad + 26f, 0f, intArrayOf(0xFFA78BFA.toInt(), 0xFF22D3EE.toInt()), null, Shader.TileMode.CLAMP)
         }
-        val markY = h - (if (spec.story) 200f else 110f)
         c.drawCircle(pad + 13f, markY - 14f, 13f, dot)
         c.drawText("BAXMAX", pad + 44f, markY, mark)
         return bmp
