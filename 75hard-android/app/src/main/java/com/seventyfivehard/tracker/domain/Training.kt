@@ -1,14 +1,17 @@
 package com.seventyfivehard.tracker.domain
 
 import com.seventyfivehard.tracker.data.ExerciseLog
+import com.seventyfivehard.tracker.data.RoutineItem
+import com.seventyfivehard.tracker.data.ScheduleMode
 import com.seventyfivehard.tracker.data.SetLog
 import com.seventyfivehard.tracker.data.TrainingData
 import com.seventyfivehard.tracker.data.WorkoutSession
 import com.seventyfivehard.tracker.program.Exercise
 import com.seventyfivehard.tracker.program.Muscle
-import com.seventyfivehard.tracker.program.Muscles
 import com.seventyfivehard.tracker.program.PelvicDose
 import com.seventyfivehard.tracker.program.PlanDay
+import com.seventyfivehard.tracker.program.Plans
+import com.seventyfivehard.tracker.program.Library
 import com.seventyfivehard.tracker.program.Program
 import com.seventyfivehard.tracker.program.SessionDay
 import java.time.LocalDate
@@ -34,29 +37,63 @@ object Training {
     fun week(t: TrainingData, date: LocalDate): Int =
         Math.floorDiv(ChronoUnit.DAYS.between(start(t), date), 7L).toInt() + 1
 
-    fun isDeload(week: Int) = week == Program.DELOAD_WEEK
+    /** Deload week of the active plan (BaxMax: week 7). */
+    fun isDeload(t: TrainingData, week: Int) = Plans.active(t).deloadWeek == week
 
-    fun plan(date: LocalDate): PlanDay = Program.weekly.getValue(date.dayOfWeek)
-
-    fun gymDay(date: LocalDate): SessionDay? = (plan(date) as? PlanDay.Gym)?.day
-
-    const val PLAN_POSTURE = "POSTURE"
-    const val PLAN_REST = "REST"
-
-    /** The day's plan, taking your own choice for that day over the weekly split. */
-    fun plan(t: TrainingData, date: LocalDate): PlanDay = when (val v = t.dayPlan[date.toString()]) {
-        null -> plan(date)
-        PLAN_POSTURE -> PlanDay.FootballOrPosture
-        PLAN_REST -> PlanDay.RestOrWalk
-        else -> SessionDay.entries.firstOrNull { it.name == v }?.let { PlanDay.Gym(it) } ?: plan(date)
+    /** The weekly split of the active plan, ignoring per-day changes. Rotation plans have none (rest). */
+    fun basePlan(t: TrainingData, date: LocalDate): PlanDay {
+        val plan = Plans.active(t)
+        if (plan.mode == ScheduleMode.ROTATION) return PlanDay.RestOrWalk
+        return when (val v = plan.week[date.dayOfWeek.name]) {
+            null, PLAN_REST -> PlanDay.RestOrWalk
+            PLAN_POSTURE -> PlanDay.FootballOrPosture
+            else -> if (plan.routines.any { it.id == v }) PlanDay.Gym(v) else PlanDay.RestOrWalk
+        }
     }
 
-    fun gymDay(t: TrainingData, date: LocalDate): SessionDay? = (plan(t, date) as? PlanDay.Gym)?.day
+    const val PLAN_POSTURE = Plans.POSTURE
+    const val PLAN_REST = Plans.REST
 
-    /** Stored value for a plan choice; null when it matches the weekly split (so nothing is stored). */
-    fun planValue(choice: PlanDay, date: LocalDate): String? = when {
-        choice == plan(date) -> null
-        choice is PlanDay.Gym -> choice.day.name
+    /**
+     * What a day holds. Your choice for that day wins; then the weekly split, or in a rotation:
+     * past days show what you did, today is the next routine after the last one you finished.
+     */
+    fun plan(t: TrainingData, date: LocalDate, today: LocalDate = LocalDate.now()): PlanDay {
+        val plan = Plans.active(t)
+        when (val v = t.dayPlan[date.toString()]) {
+            null -> Unit
+            PLAN_POSTURE -> return PlanDay.FootballOrPosture
+            PLAN_REST -> return PlanDay.RestOrWalk
+            else -> if (plan.routines.any { it.id == v }) return PlanDay.Gym(v)
+        }
+        if (plan.mode == ScheduleMode.WEEKLY) return basePlan(t, date)
+        t.sessions.lastOrNull { it.date == date.toString() }?.let { return PlanDay.Gym(it.day) }
+        return if (date == today) nextInRotation(t, today)?.let { PlanDay.Gym(it) } ?: PlanDay.RestOrWalk else PlanDay.RestOrWalk
+    }
+
+    /** Rotation: the routine after the last one you finished before [today]. */
+    fun nextInRotation(t: TrainingData, today: LocalDate): String? {
+        val order = Plans.active(t).rotation.filter { id -> Plans.active(t).routines.any { it.id == id } }
+        if (order.isEmpty()) return null
+        val last = t.sessions.filter { it.finished && it.date < today.toString() && it.day in order }.maxWithOrNull(compareBy({ it.date }, { it.id }))
+            ?: return order.first()
+        return order[(order.indexOf(last.day) + 1) % order.size]
+    }
+
+    /** Workouts a week the active plan asks for. */
+    fun sessionsPerWeek(t: TrainingData): Int {
+        val plan = Plans.active(t)
+        return if (plan.mode == ScheduleMode.ROTATION) plan.daysPerWeek
+        else plan.week.values.count { v -> plan.routines.any { it.id == v } }.coerceAtLeast(1)
+    }
+
+    /** Routine id for a gym day, or null. */
+    fun gymDay(t: TrainingData, date: LocalDate, today: LocalDate = LocalDate.now()): String? = (plan(t, date, today) as? PlanDay.Gym)?.routine
+
+    /** Stored value for a plan choice; null when it matches the plan for that day (so nothing is stored). */
+    fun planValue(t: TrainingData, choice: PlanDay, date: LocalDate): String? = when {
+        choice == plan(t.copy(dayPlan = t.dayPlan - date.toString()), date) -> null
+        choice is PlanDay.Gym -> choice.routine
         choice == PlanDay.RestOrWalk -> PLAN_REST
         else -> PLAN_POSTURE
     }
@@ -69,21 +106,31 @@ object Training {
     fun targetSets(exercise: Exercise, deload: Boolean): Int =
         if (deload) ceil(exercise.sets / 2.0).toInt() else exercise.sets
 
-    fun newSession(id: Long, date: LocalDate, day: SessionDay, week: Int, swaps: Map<String, String> = emptyMap()): WorkoutSession {
-        val deload = isDeload(week)
-        val exercises = Program.sessions.getValue(day).exercises.map { ex ->
+    /** A new workout for [routineId] from the active plan, with remembered swaps applied. */
+    fun newSession(id: Long, date: LocalDate, routineId: String, week: Int, t: TrainingData = TrainingData()): WorkoutSession {
+        val deload = isDeload(t, week)
+        val routine = Plans.routine(t, routineId)
+        val exercises = routine?.items.orEmpty().map { item ->
+            val ex = Plans.exercise(t, item)
             // A backup you chose to always use takes the slot, keeping its sets.
-            val backup = swaps[ex.id]?.takeIf { id -> Program.alternatives[ex.id].orEmpty().any { it.id == id } }
+            val backup = t.swaps[ex.id]?.takeIf { it != ex.id && it in Plans.alternatives(t, routineId, ex.id, limit = 50) }
             ExerciseLog(backup ?: ex.id, List(targetSets(ex, deload)) { SetLog() }, slot = if (backup != null) ex.id else null)
         }
-        return WorkoutSession(id = id, date = date.toString(), day = day.name, week = week, deload = deload, exercises = exercises)
+        return WorkoutSession(id = id, date = date.toString(), day = routineId, week = week, deload = deload, exercises = exercises,
+            name = routine?.name)
     }
 
     /** The program exercise a log fills (itself, unless a backup was swapped in). */
     fun slotOf(log: ExerciseLog): String = log.slot ?: log.exerciseId
 
     /** The exercise actually done in a log, with the slot's sets and reps for backups. */
-    fun exerciseFor(log: ExerciseLog): Exercise? = Program.exercise(log.exerciseId, log.slot)
+    fun exerciseFor(t: TrainingData, routineId: String?, log: ExerciseLog): Exercise {
+        // A backup takes the slot's prescription; the planned lift uses its own routine item.
+        val slotItem = Plans.item(t, routineId, slotOf(log))
+        val item = slotItem?.copy(exerciseId = log.exerciseId, cue = if (log.slot != null) "" else slotItem.cue)
+            ?: RoutineItem(log.exerciseId, sets = log.sets.size.coerceAtLeast(1))
+        return Plans.exercise(t, item)
+    }
 
     /** Swaps the exercise in a slot. Done sets stay with the old exercise, so this is only for untouched slots. */
     fun swap(s: WorkoutSession, slot: String, newId: String): WorkoutSession = s.copy(exercises = s.exercises.map { log ->
@@ -175,8 +222,8 @@ object Training {
 
     /** Did any lift beat its previous best during [from]..[to]? Count of exercises that went up. */
     fun liftsUp(t: TrainingData, from: LocalDate, to: LocalDate): Int =
-        Program.allExercises.count { ex ->
-            val points = exerciseHistory(t, ex.id)
+        loggedExerciseIds(t).count { id ->
+            val points = exerciseHistory(t, id)
             points.any { it.pr && !it.date.isBefore(from) && !it.date.isAfter(to) }
         }
 
@@ -225,8 +272,16 @@ object Training {
 
     // ------------------------------------------------------------ muscles and records
 
-    private fun MutableMap<Muscle, Double>.addSets(exerciseId: String, sets: Double) {
-        val work = Muscles.byExercise[exerciseId] ?: return
+    /** Every exercise id with at least one logged session. */
+    fun loggedExerciseIds(t: TrainingData): Set<String> = t.sessions.flatMap { s -> s.exercises.map { it.exerciseId } }.toSet()
+
+    /** Abs circuit exercises of the original program, for old workouts that logged abs as rounds. */
+    private fun legacyAbs(s: WorkoutSession): List<String> =
+        if (s.absRounds <= 0) emptyList()
+        else Program.sessions[SessionDay.entries.firstOrNull { it.name == s.day }]?.abs?.let { listOf(it.a.id, it.b.id) }.orEmpty()
+
+    private fun MutableMap<Muscle, Double>.addSets(t: TrainingData, exerciseId: String, sets: Double) {
+        val work = Library.work(exerciseId, t.customExercises) ?: return
         work.primary.forEach { merge(it, sets, Double::plus) }
         work.secondary.forEach { merge(it, sets * 0.5, Double::plus) }
     }
@@ -235,22 +290,22 @@ object Training {
     fun muscleSets(t: TrainingData, monday: LocalDate): Map<Muscle, Double> {
         val out = mutableMapOf<Muscle, Double>()
         t.sessions.filter { s -> LocalDate.parse(s.date).let { !it.isBefore(monday) && !it.isAfter(monday.plusDays(6)) } }.forEach { s ->
-            s.exercises.forEach { log -> out.addSets(log.exerciseId, log.sets.count { it.done }.toDouble()) }
-            Program.sessions[SessionDay.entries.firstOrNull { it.name == s.day }]?.abs?.let { abs ->
-                out.addSets(abs.a.id, s.absRounds.toDouble())
-                out.addSets(abs.b.id, s.absRounds.toDouble())
-            }
+            s.exercises.forEach { log -> out.addSets(t, log.exerciseId, log.sets.count { it.done }.toDouble()) }
+            legacyAbs(s).forEach { out.addSets(t, it, s.absRounds.toDouble()) }
         }
         return out
     }
 
-    /** What a full week of the program asks of each muscle, counted the same way. */
-    fun plannedMuscleSets(deload: Boolean = false): Map<Muscle, Double> {
+    /**
+     * What a full week of the plan asks of each muscle, counted the same way. Weekly plans count each
+     * scheduled routine; a rotation counts each routine in it once.
+     */
+    fun plannedMuscleSets(t: TrainingData, deload: Boolean = false): Map<Muscle, Double> {
+        val plan = Plans.active(t)
+        val ids = if (plan.mode == ScheduleMode.WEEKLY) plan.week.values.toList() else plan.rotation
         val out = mutableMapOf<Muscle, Double>()
-        Program.sessions.values.forEach { session ->
-            session.exercises.forEach { out.addSets(it.id, targetSets(it, deload).toDouble()) }
-            out.addSets(session.abs.a.id, session.abs.rounds.toDouble())
-            out.addSets(session.abs.b.id, session.abs.rounds.toDouble())
+        ids.mapNotNull { id -> Plans.resolve(t, id) }.forEach { r ->
+            r.exercises.forEach { out.addSets(t, it.id, targetSets(it, deload).toDouble()) }
         }
         return out
     }
@@ -268,12 +323,12 @@ object Training {
         val sessions: Int,
     )
 
-    fun personalBests(t: TrainingData): List<PersonalBest> = Program.allExercises.mapNotNull { ex ->
-        val points = exerciseHistory(t, ex.id)
+    fun personalBests(t: TrainingData): List<PersonalBest> = loggedExerciseIds(t).mapNotNull { id ->
+        val points = exerciseHistory(t, id)
         if (points.isEmpty()) return@mapNotNull null
         val top = points.maxWithOrNull(compareBy(setOrder) { it.best })!!
         val e1 = points.flatMap { p -> p.sets.mapNotNull { s -> e1rm(s)?.let { it to p.date } } }.maxByOrNull { it.first }
-        PersonalBest(ex.id, top.best, top.date, e1?.first, e1?.second, points.lastOrNull { it.pr }?.date, points.size)
+        PersonalBest(id, top.best, top.date, e1?.first, e1?.second, points.lastOrNull { it.pr }?.date, points.size)
     }.sortedWith(compareByDescending<PersonalBest> { it.lastPr ?: it.bestDate }.thenBy { it.exerciseId })
 
     // ------------------------------------------------------------ in the gym
@@ -401,11 +456,10 @@ object Training {
         val out = mutableMapOf<Muscle, LocalDate>()
         t.sessions.forEach { s ->
             val date = LocalDate.parse(s.date)
-            val worked = s.exercises.filter { log -> log.sets.any { it.done } }.map { it.exerciseId } +
-                // The abs circuit is logged as rounds, not sets.
-                (if (s.absRounds > 0) Program.sessions[SessionDay.entries.firstOrNull { it.name == s.day }]?.abs?.let { listOf(it.a.id, it.b.id) }.orEmpty() else emptyList())
+            // Old workouts logged the abs circuit as rounds, not sets.
+            val worked = s.exercises.filter { log -> log.sets.any { it.done } }.map { it.exerciseId } + legacyAbs(s)
             worked.forEach { id ->
-                val work = Muscles.byExercise[id] ?: return@forEach
+                val work = Library.work(id, t.customExercises) ?: return@forEach
                 (work.primary + work.secondary).forEach { m -> if (out[m]?.isBefore(date) != false) out[m] = date }
             }
         }
@@ -413,12 +467,17 @@ object Training {
     }
 
     /** The next planned gym day from [from] (inclusive, within a week) whose session works [muscle] as a main mover. */
-    fun nextSessionFor(t: TrainingData, muscle: Muscle, from: LocalDate): Pair<LocalDate, SessionDay>? =
+    fun nextSessionFor(t: TrainingData, muscle: Muscle, from: LocalDate): Pair<LocalDate, String>? =
         (0L..6L).map { from.plusDays(it) }.firstNotNullOfOrNull { d ->
-            val day = gymDay(t, d) ?: return@firstNotNullOfOrNull null
-            val session = Program.sessions.getValue(day)
-            val works = (session.exercises + session.abs.a + session.abs.b).any { muscle in (Muscles.byExercise[it.id]?.primary ?: emptyList()) }
-            if (works) d to day else null
+            val id = gymDay(t, d, today = from) ?: return@firstNotNullOfOrNull null
+            val works = Plans.resolve(t, id)?.exercises.orEmpty().any { muscle in (Library.work(it.id, t.customExercises)?.primary ?: emptyList()) }
+            if (works) d to id else null
+        }
+
+    /** Legs are main movers in this routine (for the football-yesterday note). */
+    fun trainsLegs(t: TrainingData, routineId: String): Boolean =
+        Plans.resolve(t, routineId)?.exercises.orEmpty().any { ex ->
+            Library.work(ex.id, t.customExercises)?.primary.orEmpty().any { it == Muscle.QUADS || it == Muscle.HAMSTRINGS || it == Muscle.GLUTES }
         }
 
     fun pelvicSets(t: TrainingData, date: LocalDate): Int = t.pelvic[date.toString()] ?: 0

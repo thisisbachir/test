@@ -38,13 +38,15 @@ import java.time.format.DateTimeFormatter
 val dayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d MMMM")
 val shortDay: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM")
 
-/** "Week 3 of 12", or where the program stands when outside the block. */
+/** "Week 3 of 12", or where the plan stands when outside its block. Open-ended plans show the week number. */
 fun programLine(data: AppData, today: LocalDate): String {
     val week = Training.week(data.training, today)
+    val weeks = com.seventyfivehard.tracker.program.Plans.active(data.training).weeks
     return when {
         week < 1 -> "Program starts ${Training.start(data.training).format(shortDay)}"
-        week > Program.WEEKS -> "12-week block finished"
-        else -> "Week $week of ${Program.WEEKS}"
+        weeks == null -> "Week $week"
+        week > weeks -> "$weeks-week block finished"
+        else -> "Week $week of $weeks"
     }
 }
 
@@ -173,7 +175,7 @@ private fun DaySummary(data: AppData, today: LocalDate) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val week = Training.week(data.training, today)
                     Badge(programLine(data, today), Color.White)
-                    if (Training.isDeload(week)) Badge("Deload week", Color(0xFFFDE68A))
+                    if (Training.isDeload(data.training, week)) Badge("Deload week", Color(0xFFFDE68A))
                     if (data.retention.enabled && !data.retention.discreet) {
                         Badge("${data.retention.label} day ${Retention.currentDays(data.retention, today)}", Color.White)
                     }
@@ -195,22 +197,22 @@ fun UpNextCard(vm: TrackerViewModel, data: AppData, date: LocalDate) {
     Panel {
         when (val plan = Training.plan(data.training, date)) {
             is PlanDay.Gym -> {
-                val session = data.training.sessions.lastOrNull { it.date == key && it.day == plan.day.name }
-                val program = Program.sessions.getValue(plan.day)
+                val session = data.training.sessions.lastOrNull { it.date == key && it.day == plan.routine }
+                val routine = com.seventyfivehard.tracker.program.Plans.resolve(data.training, plan.routine)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconBubble(Icons.Filled.FitnessCenter, MaterialTheme.colorScheme.primary, size = 48.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(plan.day.title, style = MaterialTheme.typography.titleLarge)
-                        Text("${plan.day.focus} · ${program.exercises.size} lifts · about 60 min",
+                        Text(com.seventyfivehard.tracker.program.Plans.routineName(data.training, plan.routine, session?.name), style = MaterialTheme.typography.titleLarge)
+                        Text(listOfNotNull(routine?.focus?.takeIf { it.isNotBlank() }, routine?.let { "${it.exercises.size} exercises" }, routine?.let { "about ${estimateMinutes(it)} min" }).joinToString(" · "),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (session == null) ChangeButton { picking = true }
                 }
-                if (changed) Note(Icons.Filled.SwapHoriz, "Your pick for today (the plan said ${planLabel(Training.plan(date))})", MaterialTheme.colorScheme.primary)
-                if (Training.isDeload(week)) Note(Icons.Filled.Info, "Deload: about 60% weight, half the sets.", MaterialTheme.tones.warningText)
+                if (changed) Note(Icons.Filled.SwapHoriz, "Your pick for today (the plan said ${planLabel(data.training, Training.basePlan(data.training, date))})", MaterialTheme.colorScheme.primary)
+                if (Training.isDeload(data.training, week)) Note(Icons.Filled.Info, "Deload: about 60% weight, half the sets.", MaterialTheme.tones.warningText)
                 if (session?.finished != true) RecoveryAdvice(vm, data, date, session?.id)
-                if (date.minusDays(1).toString() in data.training.football && plan.day.name.startsWith("LOWER")) {
+                if (date.minusDays(1).toString() in data.training.football && Training.trainsLegs(data.training, plan.routine)) {
                     Note(Icons.Filled.SportsSoccer, "Football yesterday: drop one set per leg exercise.", MaterialTheme.tones.infoText)
                 }
                 Spacer(Modifier.height(14.dp))
@@ -223,7 +225,7 @@ fun UpNextCard(vm: TrackerViewModel, data: AppData, date: LocalDate) {
                         Spacer(Modifier.height(10.dp))
                         BigButton("Continue · $doneSets of $allSets sets", { nav.push(Routes.session(session.id)) }, icon = Icons.Filled.PlayArrow)
                     }
-                    else -> BigButton("Start workout", { nav.push(Routes.session(vm.openSession(date, plan.day))) }, icon = Icons.Filled.PlayArrow)
+                    else -> BigButton("Start workout", { nav.push(Routes.session(vm.openSession(date, plan.routine))) }, icon = Icons.Filled.PlayArrow)
                 }
             }
             else -> {
@@ -242,7 +244,7 @@ fun UpNextCard(vm: TrackerViewModel, data: AppData, date: LocalDate) {
                     }
                     ChangeButton { picking = true }
                 }
-                if (changed) Note(Icons.Filled.SwapHoriz, "Your pick for today (the plan said ${planLabel(Training.plan(date))})", MaterialTheme.colorScheme.primary)
+                if (changed) Note(Icons.Filled.SwapHoriz, "Your pick for today (the plan said ${planLabel(data.training, Training.basePlan(data.training, date))})", MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(14.dp))
                 if (posture) DoneRow("Posture routine done") { nav.push(Routes.posture(date)) }
                 else BigButton("Start posture routine", { nav.push(Routes.posture(date)) }, icon = Icons.Filled.PlayArrow)

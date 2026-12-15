@@ -21,7 +21,6 @@ import com.seventyfivehard.tracker.data.SetLog
 import com.seventyfivehard.tracker.domain.Training
 import com.seventyfivehard.tracker.program.Lift
 import com.seventyfivehard.tracker.program.Program
-import com.seventyfivehard.tracker.program.SessionDay
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,7 +98,17 @@ class ScreenshotTest {
     @Test fun reviewLight() = route("12_review", { Routes.review(today.minusDays(2)) }, false)
     @Test fun summaryLight() = route("13_summary", { d -> Routes.summary(d.training.sessions.last { it.finished }.id) }, false)
     @Test fun summaryDark() = route("13_summary", { d -> Routes.summary(d.training.sessions.last { it.finished }.id) }, true)
-    @Test fun routineLight() = route("14_routine", { Routes.routine(com.seventyfivehard.tracker.program.SessionDay.UPPER_B) }, false)
+    @Test fun routineLight() = route("14_routine", { Routes.routine("UPPER_B") }, false)
+    @Test fun planLight() = route("26_plan", { Routes.PLAN }, false)
+    @Test fun planDark() = route("26_plan", { Routes.PLAN }, true)
+    @Test fun routineEditLight() = route("27_routine_edit", { Routes.routineEdit("LOWER_A") }, false)
+    @Test fun libraryLight() = route("28_library", { Routes.library("r:UPPER_A") }, false)
+    @Test fun libraryDark() = route("28_library", { Routes.library() }, true)
+    @Test fun newExerciseLight() = route("29_new_exercise", { Routes.newExercise() }, false)
+    @Test fun rotationPlanLight() = shot("30_train_rotation", false) { vm, d ->
+        androidx.compose.runtime.LaunchedEffect(Unit) { vm.usePlan(com.seventyfivehard.tracker.program.Plans.starters[1], today) }
+        AppScaffold(Tab.TRAIN, {}, showTabs = true) { m -> TabScreen(Tab.TRAIN, vm, d, today, m) }
+    }
     @Test fun practiceLight() = route("15_practice", { Routes.practice("cool_draw", today) }, false)
     @Test fun controlLight() = route("16_control", { Routes.practice("control_practice", today) }, false)
     @Test fun pelvicDark() = route("07_pelvic", { Routes.pelvic(today) }, true)
@@ -119,12 +128,12 @@ object SampleData {
         var id = 1L
         val sessions = (0 until (today.toEpochDay() - start.toEpochDay() + 1).toInt()).mapNotNull { offset ->
             val date = start.plusDays(offset.toLong())
-            val day = Training.gymDay(date) ?: return@mapNotNull null
+            val day = Training.gymDay(com.seventyfivehard.tracker.data.TrainingData(), date, today) ?: return@mapNotNull null
             val week = offset / 7 + 1
             val isToday = date == today
-            val s = Training.newSession(id++, date, day, week)
+            val s = Training.newSession(id++, date, day, week, com.seventyfivehard.tracker.data.TrainingData())
             val logs = s.exercises.map { log ->
-                val ex = Program.exercise(log.exerciseId)!!
+                val ex = Training.exerciseFor(com.seventyfivehard.tracker.data.TrainingData(), day, log)
                 val base = when (ex.lift) {
                     Lift.UPPER -> 30.0
                     Lift.HEAVY_LOWER -> 80.0
@@ -139,7 +148,7 @@ object SampleData {
             }
             val startedAt = date.atTime(18, 5).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
             s.copy(
-                exercises = logs, finished = !isToday, absRounds = if (isToday) 1 else 3,
+                exercises = logs, finished = !isToday,
                 startedAt = if (isToday) System.currentTimeMillis() - 23 * 60_000L else startedAt,
                 finishedAt = if (isToday) null else startedAt + (52 + offset % 9) * 60_000L,
                 note = if (offset == 9) "Felt strong. Left knee a bit stiff on the split squats." else "",

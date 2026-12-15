@@ -43,20 +43,17 @@ import java.time.LocalDate
 @Composable
 fun ExerciseScreen(vm: TrackerViewModel, data: AppData, exerciseId: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val ex = Program.exercise(exerciseId)
-    val nav = LocalNav.current
-    if (ex == null) {
-        LaunchedEffect(Unit) { nav.pop() }
-        return
-    }
-    val datasetId = (mediaMapEntry(ex.id) as? com.seventyfivehard.tracker.program.Media.Dataset)?.id
+    val ex = libraryExercise(data.training, exerciseId)
+    val entry = com.seventyfivehard.tracker.program.Library.entry(exerciseId, data.training.customExercises)
+    val datasetId = (com.seventyfivehard.tracker.program.Library.media(ex.id) as? com.seventyfivehard.tracker.program.Media.Dataset)?.id
     val info by produceState<DatasetExercise?>(null, datasetId) {
         value = datasetId?.let { id -> withContext(Dispatchers.IO) { ExerciseMedia.info(context, id) } }
     }
     var showSteps by rememberSaveable { mutableStateOf(false) }
     val history = remember(data.training.sessions) { Training.exerciseHistory(data.training, ex.id) }
 
-    DetailScreen(ex.name, modifier, subtitle = ex.targetLabel) {
+    DetailScreen(ex.name, modifier, subtitle = listOfNotNull(entry?.primary?.joinToString { it.label }?.takeIf { it.isNotBlank() },
+        entry?.equipment?.replaceFirstChar { it.uppercase() }).joinToString(" · ").ifBlank { null }) {
         ExerciseAnimation(ex.id, Modifier.fillMaxWidth().padding(vertical = 8.dp))
         Text("Tap the picture to pause", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (ex.cue.isNotBlank()) {

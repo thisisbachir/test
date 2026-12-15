@@ -107,7 +107,7 @@ class WhoopTest {
     }
 
     @Test fun lighterSessionDropsOneSetFromUntouchedExercises() {
-        val s = Training.newSession(1, LocalDate.of(2026, 12, 16), SessionDay.LOWER_A, 2)
+        val s = Training.newSession(1, LocalDate.of(2026, 12, 16), "LOWER_A", 2)
         val started = s.copy(exercises = s.exercises.mapIndexed { i, l -> if (i == 0) l.copy(sets = l.sets.mapIndexed { j, x -> if (j == 0) x.copy(done = true) else x }) else l })
         val light = Training.lighten(started)
         assertTrue(light.lightened)

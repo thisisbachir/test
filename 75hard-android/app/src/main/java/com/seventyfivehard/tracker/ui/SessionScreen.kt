@@ -9,7 +9,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import com.seventyfivehard.tracker.data.TrainingData
-import com.seventyfivehard.tracker.program.Muscles
+import com.seventyfivehard.tracker.program.Plans
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -76,24 +76,27 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
         return
     }
     val t = data.training
-    val day = SessionDay.valueOf(session.day)
-    val program = Program.sessions.getValue(day)
+    val plan = Plans.active(t)
+    val title = Plans.routineName(t, session.day, session.name)
+    // Workouts from before editable plans logged the abs circuit as rounds.
+    val legacyAbs = SessionDay.entries.firstOrNull { it.name == session.day }?.let { Program.sessions[it]?.abs }
+        ?.takeIf { abs -> session.exercises.none { it.exerciseId == abs.a.id || it.exerciseId == abs.b.id } }
     val date = LocalDate.parse(session.date)
     var confirmDiscard by remember { mutableStateOf(false) }
     var confirmFinish by remember { mutableStateOf(false) }
     val doneSets = Training.doneSetCount(session)
     val allSets = Training.totalSetCount(session)
     val current = Training.currentExercise(session)
-    // What's actually done in each slot of the program: the planned lift, or the backup swapped in.
-    val lifts = program.exercises.mapNotNull { slot -> session.exercises.firstOrNull { Training.slotOf(it) == slot.id }?.let { Training.exerciseFor(it) } }
-    val steps: List<Step> = listOf(Step.WarmUp) + lifts.indices.map { Step.Lift(it) } + Step.Abs + Step.CoolDown
+    // What's actually done in each slot, in the workout's own order: the planned lift, or the backup swapped in.
+    val lifts = session.exercises.map { Training.exerciseFor(t, session.day, it) }
+    val steps: List<Step> = listOf(Step.WarmUp) + lifts.indices.map { Step.Lift(it) } + (if (legacyAbs != null) listOf(Step.Abs) else emptyList()) + Step.CoolDown
     // Open where you left off: the first lift with a set to do, else abs, else the cool-down.
     var page by rememberSaveable(sessionId) {
         mutableIntStateOf(
             when {
                 doneSets == 0 -> 0
                 current != null -> 1 + lifts.indexOfFirst { it.id == current }.coerceAtLeast(0)
-                session.absRounds < program.abs.rounds -> steps.lastIndex - 1
+                legacyAbs != null && session.absRounds < legacyAbs.rounds -> steps.lastIndex - 1
                 else -> steps.lastIndex
             },
         )
@@ -110,8 +113,8 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
 
     Column(modifier.fillMaxSize()) {
         DetailHeader(
-            title = day.title,
-            subtitle = "${date.format(shortDay)} · week ${session.week} of ${Program.WEEKS}${if (session.deload) " · deload" else ""}",
+            title = title,
+            subtitle = "${date.format(shortDay)} · week ${session.week}${plan.weeks?.let { " of $it" } ?: ""}${if (session.deload) " · deload" else ""}",
             actions = {
                 IconButton(onClick = { vm.updateTraining { it.copy(focusMode = !it.focusMode) } }) {
                     Icon(if (t.focusMode) Icons.Filled.ViewAgenda else Icons.Filled.ViewCarousel,
@@ -136,19 +139,21 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
                     Step.WarmUp -> WarmUpStep(vm, data, session, date, lifts.firstOrNull())
                     is Step.Lift -> {
                         val ex = lifts[step.index]
-                        val log = session.exercises.first { it.exerciseId == ex.id }
+                        val log = session.exercises[step.index]
                         val next = lifts.getOrNull(step.index + 1)
                         ExerciseCard(vm, data, session, ex, log, nextName = if (ex.supersetWithNext) next?.name else null,
                             number = step.index + 1, of = lifts.size, isCurrent = false, focus = true)
                         if (log.sets.isNotEmpty() && log.sets.all { it.done } && page < steps.lastIndex) {
-                            val label = (steps[page + 1] as? Step.Lift)?.let { "Next: ${lifts[it.index].name}" } ?: "Next: abs finisher"
+                            val label = (steps[page + 1] as? Step.Lift)?.let { "Next: ${lifts[it.index].name}" } ?: if (steps[page + 1] == Step.Abs) "Next: abs finisher" else "Next: cool down"
                             BigButton(label, { page += 1 }, icon = Icons.AutoMirrored.Filled.ArrowForward)
                         }
                     }
                     Step.Abs -> {
                         StepTitle("Abs finisher")
-                        AbsBlock(vm, session, program.abs)
-                        if (session.absRounds >= program.abs.rounds) BigButton("Next: cool down", { page += 1 }, icon = Icons.AutoMirrored.Filled.ArrowForward)
+                        legacyAbs?.let { abs ->
+                            AbsBlock(vm, session, abs)
+                            if (session.absRounds >= abs.rounds) BigButton("Next: cool down", { page += 1 }, icon = Icons.AutoMirrored.Filled.ArrowForward)
+                        }
                     }
                     Step.CoolDown -> CoolDownStep(data, session, date, doneSets, allSets, onFinish = ::askFinish)
                 }
@@ -170,14 +175,16 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
                 WarmUpStep(vm, data, session, date, null)
                 StepHeader(2, "Main lifts")
                 lifts.forEachIndexed { index, ex ->
-                    val log = session.exercises.first { it.exerciseId == ex.id }
+                    val log = session.exercises[index]
                     val next = lifts.getOrNull(index + 1)
                     ExerciseCard(vm, data, session, ex, log, nextName = if (ex.supersetWithNext) next?.name else null,
                         number = index + 1, of = lifts.size, isCurrent = !session.finished && ex.id == current, focus = false)
                 }
-                StepHeader(3, "Abs finisher")
-                AbsBlock(vm, session, program.abs)
-                StepHeader(4, "Cool down")
+                legacyAbs?.let { abs ->
+                    StepHeader(3, "Abs finisher")
+                    AbsBlock(vm, session, abs)
+                }
+                StepHeader(if (legacyAbs != null) 4 else 3, "Cool down")
                 CoolDownStep(data, session, date, doneSets, allSets, onFinish = ::askFinish)
                 Spacer(Modifier.height(24.dp))
             }
@@ -222,7 +229,7 @@ private fun StepChips(steps: List<Step>, page: Int, session: WorkoutSession, lif
         steps.forEachIndexed { i, step ->
             val done = when (step) {
                 Step.WarmUp -> postureDone
-                is Step.Lift -> session.exercises.firstOrNull { it.exerciseId == lifts[step.index].id }?.sets?.let { s -> s.isNotEmpty() && s.all { it.done } } == true
+                is Step.Lift -> session.exercises.getOrNull(step.index)?.sets?.let { s -> s.isNotEmpty() && s.all { it.done } } == true
                 Step.Abs -> session.absRounds > 0
                 Step.CoolDown -> session.finished
             }
@@ -256,10 +263,10 @@ private fun StepChips(steps: List<Step>, page: Int, session: WorkoutSession, lif
 @Composable
 private fun WarmUpStep(vm: TrackerViewModel, data: AppData, session: WorkoutSession, date: LocalDate, firstLift: Exercise?) {
     val nav = LocalNav.current
-    val day = SessionDay.valueOf(session.day)
-    if (firstLift != null) StepTitle("Warm up")
+    val plan = Plans.active(data.training)
+    if (firstLift != null) StepTitle(if (plan.postureWarmup) "Warm up" else "Before you start")
     if (session.deload) InfoBanner(Icons.Filled.Info, "Deload week: about 60% of the weight and half the sets. The grey numbers are already scaled.", MaterialTheme.tones.warningText)
-    if (date.minusDays(1).toString() in data.training.football && day.name.startsWith("LOWER")) {
+    if (date.minusDays(1).toString() in data.training.football && Training.trainsLegs(data.training, session.day)) {
         InfoBanner(Icons.Filled.SportsSoccer, "Football yesterday: remove one set from each leg exercise.", MaterialTheme.tones.infoText)
     }
     if (session.deload || date.minusDays(1).toString() in data.training.football) Spacer(Modifier.height(8.dp))
@@ -267,7 +274,7 @@ private fun WarmUpStep(vm: TrackerViewModel, data: AppData, session: WorkoutSess
         RecoveryAdvice(vm, data, date, session.id)
         Spacer(Modifier.height(8.dp))
     }
-    Panel(padding = 8.dp) {
+    if (plan.postureWarmup) Panel(padding = 8.dp) {
         ListRow(
             "Posture warm-up",
             subtitle = "About 10 minutes: loosens the hips, upper back and shoulders",
@@ -286,7 +293,12 @@ private fun WarmUpStep(vm: TrackerViewModel, data: AppData, session: WorkoutSess
 @Composable
 private fun CoolDownStep(data: AppData, session: WorkoutSession, date: LocalDate, doneSets: Int, allSets: Int, onFinish: () -> Unit) {
     val nav = LocalNav.current
-    Panel(padding = 8.dp) {
+    if (!session.finished) {
+        OutlinedButton(onClick = { nav.push(Routes.library("s:${session.id}")) }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add an exercise to this workout")
+        }
+    }
+    if (Plans.active(data.training).pelvicCooldown) Panel(padding = 8.dp) {
         val sets = Training.pelvicSets(data.training, date)
         ListRow(
             "Pelvic floor set",
@@ -408,7 +420,7 @@ private fun ExerciseCard(
     val best = remember(t.sessions.size, session.id) { history.mapNotNull { Training.bestSet(it.second) }.maxWithOrNull(compareBy({ it.kg ?: Double.NEGATIVE_INFINITY }, { it.reps ?: 0 })) }
     val last = history.lastOrNull()?.second?.let { Training.doneSets(it) }.orEmpty()
     val allDone = log.sets.isNotEmpty() && log.sets.all { it.done }
-    val work = Muscles.byExercise[ex.id]
+    val work = com.seventyfivehard.tracker.program.Library.work(ex.id, t.customExercises)
     // The weight you're about to lift: the next set's typed number, else last time's.
     val nextIndex = log.sets.indexOfFirst { !it.done }
     var swapping by remember { mutableStateOf(false) }
@@ -447,7 +459,7 @@ private fun ExerciseCard(
             }
             if (allDone) CheckDot(true, Modifier.padding(start = 4.dp))
             val slot = Training.slotOf(log)
-            if (log.sets.none { it.done } && !session.finished && Program.alternatives[slot].orEmpty().isNotEmpty()) {
+            if (log.sets.none { it.done } && !session.finished && Plans.alternatives(t, session.day, slot).isNotEmpty()) {
                 IconButton(onClick = { swapping = true }) {
                     Icon(Icons.Filled.SwapHoriz, "Swap ${ex.name} for another exercise", tint = MaterialTheme.colorScheme.primary)
                 }
@@ -550,10 +562,11 @@ private fun ExerciseCard(
 @Composable
 private fun SwapSheet(data: AppData, session: WorkoutSession, slot: String, currentId: String, onPick: (String, Boolean) -> Unit, onDismiss: () -> Unit) {
     val nav = LocalNav.current
-    val original = Program.exercise(slot) ?: return
+    val t = data.training
+    val original = libraryExercise(t, slot)
     // Each exercise once per workout: skip backups another slot already uses.
     val usedElsewhere = session.exercises.filter { Training.slotOf(it) != slot }.map { it.exerciseId }.toSet()
-    val options = (listOf(original) + Program.alternatives[slot].orEmpty()).filter { it.id !in usedElsewhere }
+    val options = (listOf(original) + Plans.alternatives(t, session.day, slot).map { libraryExercise(t, it) }).filter { it.id !in usedElsewhere }
     var always by remember { mutableStateOf(data.training.swaps[slot] != null) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
@@ -563,7 +576,7 @@ private fun SwapSheet(data: AppData, session: WorkoutSession, slot: String, curr
             options.forEach { option ->
                 val selected = option.id == currentId
                 val best = remember(data.training.sessions, option.id) { Training.exerciseHistory(data.training, option.id).lastOrNull() }
-                val work = Muscles.byExercise[option.id]
+                val work = com.seventyfivehard.tracker.program.Library.work(option.id, t.customExercises)
                 Row(
                     Modifier
                         .fillMaxWidth()

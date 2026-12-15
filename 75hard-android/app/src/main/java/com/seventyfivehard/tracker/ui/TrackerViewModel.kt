@@ -31,7 +31,11 @@ import com.seventyfivehard.tracker.domain.Life
 import com.seventyfivehard.tracker.domain.Retention
 import com.seventyfivehard.tracker.domain.Training
 import com.seventyfivehard.tracker.program.PlanDay
-import com.seventyfivehard.tracker.program.SessionDay
+import com.seventyfivehard.tracker.program.PlanEdit
+import com.seventyfivehard.tracker.program.Plans
+import com.seventyfivehard.tracker.data.CustomExercise
+import com.seventyfivehard.tracker.data.Routine
+import com.seventyfivehard.tracker.data.TrainingPlan
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import android.net.Uri
@@ -69,6 +73,22 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _messages = MutableStateFlow<String?>(null)
     val messages: StateFlow<String?> = _messages.asStateFlow()
+
+    private val _libraryReady = MutableStateFlow(com.seventyfivehard.tracker.program.Library.installed)
+    /** True once the bundled exercise library is loaded (a fraction of a second after start). */
+    val libraryReady: StateFlow<Boolean> = _libraryReady.asStateFlow()
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            val lib = com.seventyfivehard.tracker.program.Library
+            if (!lib.installed) {
+                lib.install(com.seventyfivehard.tracker.data.ExerciseMedia.all(getApplication()).map { e ->
+                    lib.datasetEntry(e.id, e.name, e.category, e.equipment, e.primaryMuscles, e.secondaryMuscles)
+                })
+            }
+            _libraryReady.value = true
+        }
+    }
 
     /** Call on resume so the day rolls over if the app stayed open past midnight. */
     fun refreshToday() {
@@ -133,13 +153,64 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Training ----
 
-    /** Opens the session for [date], creating it from the program if needed. Returns its id. */
-    fun openSession(date: LocalDate, day: SessionDay): Long {
-        val existing = data.value.training.sessions.lastOrNull { it.date == date.toString() && it.day == day.name }
+    /** Opens the session for [date], creating it from the active plan if needed. Returns its id. */
+    fun openSession(date: LocalDate, routineId: String): Long {
+        val existing = data.value.training.sessions.lastOrNull { it.date == date.toString() && it.day == routineId }
         if (existing != null) return existing.id
         val id = System.currentTimeMillis()
         val week = Training.week(data.value.training, date)
-        repo.update { d -> d.copy(training = d.training.copy(sessions = d.training.sessions + Training.newSession(id, date, day, week, d.training.swaps))) }
+        repo.update { d -> d.copy(training = d.training.copy(sessions = d.training.sessions + Training.newSession(id, date, routineId, week, d.training))) }
+        return id
+    }
+
+    /** Adds an exercise to a workout in progress (not to the routine). */
+    fun addToSession(sessionId: Long, exerciseId: String) = updateSession(sessionId) { s ->
+        if (s.exercises.any { it.exerciseId == exerciseId }) s
+        else s.copy(exercises = s.exercises + com.seventyfivehard.tracker.data.ExerciseLog(exerciseId,
+            List(PlanEdit.defaultItem(exerciseId, data.value.training.customExercises).sets) { SetLog() }))
+    }
+
+    // ---- Plan and routines ----
+
+    /** Edits the active plan. The first edit copies the built-in BaxMax plan, so it becomes yours. */
+    fun updatePlan(transform: (TrainingPlan) -> TrainingPlan) = repo.update { d ->
+        d.copy(training = d.training.copy(plan = transform(Plans.active(d.training))))
+    }
+
+    fun updateRoutine(id: String, transform: (Routine) -> Routine) = updatePlan { PlanEdit.routine(it, id, transform) }
+
+    fun addRoutine(name: String): String {
+        var newId = ""
+        updatePlan { p -> PlanEdit.addRoutine(p, name).also { newId = it.second }.first }
+        return newId
+    }
+
+    fun duplicateRoutine(id: String): String {
+        var newId = id
+        updatePlan { p -> PlanEdit.duplicate(p, id).also { newId = it.second }.first }
+        return newId
+    }
+
+    fun deleteRoutine(id: String) = updatePlan { PlanEdit.delete(it, id) }
+
+    /**
+     * Switches to another plan (a starter copy, or the built-in BaxMax plan). Week 1 starts this
+     * Monday and changes you made to coming days are cleared; finished workouts all stay.
+     */
+    fun usePlan(plan: TrainingPlan, today: LocalDate) = repo.update { d ->
+        val monday = Life.weekStart(today)
+        d.copy(training = d.training.copy(
+            plan = if (plan === Plans.baxmax) null else plan,
+            programStart = monday.toString(),
+            dayPlan = d.training.dayPlan.filterKeys { it < today.toString() },
+        ))
+    }
+
+    /** Saves your own exercise and returns its id. */
+    fun addCustomExercise(c: CustomExercise): String {
+        val t = data.value.training
+        val id = PlanEdit.customId(c.name) { id -> t.customExercises.any { it.id == id } || com.seventyfivehard.tracker.program.Library.entry(id) != null }
+        updateTraining { it.copy(customExercises = it.customExercises + c.copy(id = id)) }
         return id
     }
 
@@ -295,7 +366,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     /** Pick what [date] holds: a routine, posture or rest. Choosing the weekly split's own plan clears the change. */
     fun setDayPlan(date: LocalDate, choice: PlanDay) = repo.update { d ->
         val key = date.toString()
-        val value = Training.planValue(choice, date)
+        val value = Training.planValue(d.training, choice, date)
         val plans = if (value == null) d.training.dayPlan - key else d.training.dayPlan + (key to value)
         d.copy(training = d.training.copy(dayPlan = plans))
     }

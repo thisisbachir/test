@@ -83,7 +83,7 @@ fun LifeProgressScreen(data: AppData, today: LocalDate, modifier: Modifier = Mod
 
         SectionLabel("Lifts")
         Panel {
-            val main = Program.sessions.values.flatMap { it.exercises }.filter { it.weighted }.distinctBy { it.id }
+            val main = Training.loggedExerciseIds(data.training).map { libraryExercise(data.training, it) }.filter { it.weighted }
             val withData = main.mapNotNull { ex -> Training.exerciseHistory(data.training, ex.id).takeIf { it.isNotEmpty() }?.let { ex to it } }
             if (withData.isEmpty()) {
                 Text("Trends show up after your first sessions.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -152,14 +152,14 @@ private fun ChainGrid(data: AppData, row: Life.ChainRow, today: LocalDate) {
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
-        (0 until Program.WEEKS).forEach { w ->
+        (0 until (com.seventyfivehard.tracker.program.Plans.active(data.training).weeks ?: 12)).forEach { w ->
             val monday = start.plusWeeks(w.toLong())
             Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "W${w + 1}",
                     Modifier.width(36.dp),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (Training.isDeload(w + 1)) MaterialTheme.tones.warningText else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (Training.isDeload(data.training, w + 1)) MaterialTheme.tones.warningText else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 (0..6).forEach { dIdx ->
                     val date = monday.plusDays(dIdx.toLong())
@@ -226,7 +226,7 @@ fun MoreScreen(data: AppData, today: LocalDate, modifier: Modifier = Modifier) {
         SectionLabel("Plan")
         Panel(padding = 8.dp) {
             ListRow("Training program", subtitle = programLine(data, today), icon = Icons.Filled.FitnessCenter,
-                tint = MaterialTheme.colorScheme.primary, onClick = { nav.push(Routes.PROGRAM) })
+                tint = MaterialTheme.colorScheme.primary, onClick = { nav.push(Routes.PLAN) })
             RowDivider()
             ListRow("Food targets and AI", subtitle = "Calories, protein, OpenRouter key", icon = Icons.Filled.Restaurant,
                 tint = Palette.Reading, onClick = { nav.push(Routes.FOOD_SETTINGS) })
@@ -529,7 +529,7 @@ fun ReviewScreen(vm: TrackerViewModel, data: AppData, monday: LocalDate, today: 
     DetailScreen(
         "Week of ${monday.format(shortDay)}",
         modifier,
-        subtitle = if (week in 1..Program.WEEKS) "Program week $week${if (Training.isDeload(week)) " · deload" else ""}" else null,
+        subtitle = if (week >= 1) "Program week $week${if (Training.isDeload(data.training, week)) " · deload" else ""}" else null,
     ) {
         SectionLabel("Checklist")
         Panel {

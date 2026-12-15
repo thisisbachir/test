@@ -131,6 +131,10 @@ data class TrainingData(
     val plates: List<Double> = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25),
     /** Show the reps-in-reserve column on sets. */
     val trackRir: Boolean = true,
+    /** Your own training plan; null means the built-in BaxMax 12-week plan. */
+    val plan: TrainingPlan? = null,
+    /** Exercises you created yourself, next to the bundled library. */
+    val customExercises: List<CustomExercise> = emptyList(),
     /** Backups you always use: program exercise id -> backup id (see Program.alternatives). */
     val swaps: Map<String, String> = emptyMap(),
     /** Workout screen: one exercise at a time (true) or the whole list. */
@@ -155,6 +159,8 @@ data class WorkoutSession(
     val note: String = "",
     /** Sets were trimmed for a low-recovery day. */
     val lightened: Boolean = false,
+    /** The routine's name when the workout was created, so history reads right after a routine is renamed or deleted. */
+    val name: String? = null,
     /** Wall-clock time (epoch ms) of the first ticked set; the workout clock starts here. */
     val startedAt: Long? = null,
     /** Wall-clock time (epoch ms) when Finish was pressed. */
@@ -429,4 +435,67 @@ data class WhoopWorkout(
     val strain: Double? = null,
     val kcal: Int? = null,
     val avgHr: Int? = null,
+)
+
+// ---------------------------------------------------------------- training plans
+
+@Serializable
+enum class ScheduleMode { WEEKLY, ROTATION }
+
+/** One exercise in a routine and how it's prescribed. */
+@Serializable
+data class RoutineItem(
+    /** Library id: a bundled exercise (e.g. "Barbell_Curl"), a BaxMax one ("bench_press") or one of yours. */
+    val exerciseId: String,
+    val sets: Int = 3,
+    val repsMin: Int = 8,
+    val repsMax: Int = 12,
+    val restSec: Int = 90,
+    /** Timed (seconds) instead of reps. */
+    val seconds: Boolean = false,
+    val perSide: Boolean = false,
+    /** Done back to back with the next one; rest comes after the pair. */
+    val supersetWithNext: Boolean = false,
+    val cue: String = "",
+    /** Backups offered when the machine is taken; empty means suggestions by muscle. */
+    val alternatives: List<String> = emptyList(),
+)
+
+@Serializable
+data class Routine(
+    /** Stable id: workouts store it. */
+    val id: String,
+    val name: String,
+    val focus: String = "",
+    val items: List<RoutineItem> = emptyList(),
+)
+
+@Serializable
+data class TrainingPlan(
+    val name: String,
+    val routines: List<Routine>,
+    val mode: ScheduleMode = ScheduleMode.WEEKLY,
+    /** WEEKLY: day of week (MONDAY..SUNDAY) -> routine id, "POSTURE" or "REST". */
+    val week: Map<String, String> = emptyMap(),
+    /** ROTATION: routine ids in order; the next workout is the one after the last you did. */
+    val rotation: List<String> = emptyList(),
+    /** ROTATION: how many workouts a week you aim for. */
+    val daysPerWeek: Int = 3,
+    /** Program length in weeks from the start date; null for open-ended. */
+    val weeks: Int? = null,
+    /** Week with about 60% weight and half the sets; null for none. */
+    val deloadWeek: Int? = null,
+    val postureWarmup: Boolean = true,
+    val pelvicCooldown: Boolean = true,
+)
+
+@Serializable
+data class CustomExercise(
+    val id: String,
+    val name: String,
+    /** Muscle names (see program/Muscles.kt). */
+    val primary: List<String> = emptyList(),
+    val equipment: String = "other",
+    val seconds: Boolean = false,
+    val bodyweight: Boolean = false,
 )

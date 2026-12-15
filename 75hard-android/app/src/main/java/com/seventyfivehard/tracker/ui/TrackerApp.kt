@@ -90,7 +90,11 @@ object Routes {
     fun reader(bookId: Long) = "reader:$bookId"
     fun practice(id: String, date: LocalDate) = "practice:$id:$date"
     fun summary(sessionId: Long) = "summary:$sessionId"
-    fun routine(day: com.seventyfivehard.tracker.program.SessionDay) = "routine:${day.name}"
+    fun routine(id: String) = "routine:$id"
+    fun routineEdit(id: String) = "routineedit:$id"
+    /** The exercise library: browse, or pick for a routine ("r:<id>") or a workout in progress ("s:<id>"). */
+    fun library(pickFor: String = "") = "exlibrary:$pickFor"
+    fun newExercise(pickFor: String = "") = "newexercise:$pickFor"
     fun foodAdd(date: LocalDate, meal: com.seventyfivehard.tracker.data.Meal) = "foodadd:$date:${meal.name}"
     fun foodScan(date: LocalDate, meal: com.seventyfivehard.tracker.data.Meal) = "foodscan:$date:${meal.name}"
     fun calendar(date: LocalDate) = "calendar:$date"
@@ -105,7 +109,7 @@ object Routes {
     const val RETENTION = "retention"
     const val WEIGHT = "weight"
     const val SETTINGS = "settings"
-    const val PROGRAM = "program"
+    const val PLAN = "plan"
 }
 
 @Composable
@@ -232,14 +236,17 @@ fun RouteScreen(route: String, vm: TrackerViewModel, data: AppData, today: Local
         Routes.WHOOP -> WhoopScreen(vm, data, today, modifier)
         Routes.RECORDS -> RecordsScreen(data, modifier)
         Routes.MUSCLES -> MuscleMapScreen(data, today, modifier)
-        "routine" -> RoutineScreen(vm, data, com.seventyfivehard.tracker.program.SessionDay.valueOf(arg), today, modifier)
+        "routine" -> RoutineScreen(vm, data, arg, today, modifier)
+        "routineedit" -> RoutineEditScreen(vm, data, arg, modifier)
+        "exlibrary" -> ExerciseLibraryScreen(vm, data, arg, modifier)
+        "newexercise" -> NewExerciseScreen(vm, data, arg, modifier)
         Routes.CHALLENGE -> ChallengeScreen(vm, data, today, modifier)
         Routes.HABITS -> HabitsScreen(vm, data, modifier)
         Routes.MILESTONES -> MilestonesScreen(vm, data, today, modifier)
         Routes.RETENTION -> RetentionScreen(vm, data, today, modifier)
         Routes.WEIGHT -> WeightScreen(vm, data, today, modifier)
         Routes.SETTINGS -> SettingsScreen(vm, data, modifier)
-        Routes.PROGRAM -> ProgramScreen(vm, data, today, modifier)
+        Routes.PLAN -> PlanScreen(vm, data, today, modifier)
         else -> {
             val nav = LocalNav.current
             LaunchedEffect(route) { nav.pop() }

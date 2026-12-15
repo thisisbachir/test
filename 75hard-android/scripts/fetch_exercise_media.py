@@ -1,66 +1,73 @@
 #!/usr/bin/env python3
-"""Bundle the exercise images the program uses.
+"""Bundle the exercise library: every exercise in free-exercise-db (public domain).
 
-Reads every dataset id from MediaMap.kt, downloads those exercises from
-free-exercise-db (public domain) and writes them into the app's assets:
+Writes into the app's assets:
 
-    app/src/main/assets/exercises/exercises.json   (name, instructions, muscles)
-    app/src/main/assets/exercises/<id>/0.jpg, 1.jpg (start and end position)
-
-(The dataset keeps exercises.json under dist/ and the images under exercises/.)
+    app/src/main/assets/exercises/exercises.json   (name, category, equipment, muscles, instructions)
+    app/src/main/assets/exercises/<id>/0.webp, 1.webp  (start and end position, 360 px)
 
 The app reads only these local files: nothing is fetched at runtime.
-Run once after changing MediaMap.kt:   python3 scripts/fetch_exercise_media.py
-If raw.githubusercontent.com is blocked where you are, clone the dataset
-somewhere it isn't and pass --source /path/to/free-exercise-db.
+
+    git clone --depth 1 https://github.com/yuhonas/free-exercise-db /tmp/free-exercise-db
+    python3 scripts/fetch_exercise_media.py --source /tmp/free-exercise-db
+
+Needs Pillow with WebP support.
 """
 import argparse
+import io
 import json
 import pathlib
 import re
 import shutil
 import sys
-import urllib.request
+
+from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MEDIA_MAP = ROOT / "app/src/main/java/com/seventyfivehard/tracker/program/MediaMap.kt"
 OUT = ROOT / "app/src/main/assets/exercises"
-BASE_URL = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main"
-FIELDS = ["id", "name", "instructions", "primaryMuscles", "secondaryMuscles", "equipment"]
+FIELDS = ["id", "name", "category", "equipment", "level", "primaryMuscles", "secondaryMuscles", "instructions"]
+WIDTH = 360
+QUALITY = 60
 
 
-def read(source, path):
-    if source:
-        return (pathlib.Path(source) / path).read_bytes()
-    with urllib.request.urlopen(f"{BASE_URL}/{path}", timeout=60) as response:
-        return response.read()
+def webp(path: pathlib.Path) -> bytes:
+    image = Image.open(path).convert("RGB")
+    image.thumbnail((WIDTH, WIDTH * 2))
+    out = io.BytesIO()
+    image.save(out, "WEBP", quality=QUALITY, method=6)
+    return out.getvalue()
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--source", help="local clone of free-exercise-db instead of downloading")
+    parser.add_argument("--source", required=True, help="local clone of free-exercise-db")
     args = parser.parse_args()
+    source = pathlib.Path(args.source)
 
-    ids = sorted(set(re.findall(r'dataset\("([^"]+)"\)', MEDIA_MAP.read_text())))
-    catalog = {e["id"]: e for e in json.loads(read(args.source, "dist/exercises.json"))}
-    missing = [i for i in ids if i not in catalog]
+    catalog = json.loads((source / "dist/exercises.json").read_text())
+    ids = {e["id"] for e in catalog}
+    used = set(re.findall(r'dataset\("([^"]+)"\)', MEDIA_MAP.read_text()))
+    missing = sorted(used - ids)
     if missing:
         sys.exit(f"Not in the dataset, fix MediaMap.kt: {missing}")
 
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
-    subset = []
-    for exercise_id in ids:
-        entry = catalog[exercise_id]
-        subset.append({k: entry.get(k) for k in FIELDS})
-        folder = OUT / exercise_id
+    entries = []
+    for e in sorted(catalog, key=lambda x: x["name"].lower()):
+        images = e.get("images", [])[:2]
+        if len(images) < 2:
+            continue
+        folder = OUT / e["id"]
         folder.mkdir()
-        for index, image in enumerate(entry["images"][:2]):
-            (folder / f"{index}.jpg").write_bytes(read(args.source, f"exercises/{image}"))
-        print("ok", exercise_id)
-    (OUT / "exercises.json").write_text(json.dumps(subset, indent=1, ensure_ascii=False) + "\n")
-    print(f"{len(ids)} exercises written to {OUT.relative_to(ROOT)}")
+        for index, image in enumerate(images):
+            (folder / f"{index}.webp").write_bytes(webp(source / "exercises" / image))
+        entries.append({k: e.get(k) for k in FIELDS})
+    (OUT / "exercises.json").write_text(json.dumps(entries, ensure_ascii=False, separators=(",", ":")) + "\n")
+    size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
+    print(f"{len(entries)} exercises written to {OUT.relative_to(ROOT)} ({size / 1e6:.1f} MB)")
 
 
 if __name__ == "__main__":

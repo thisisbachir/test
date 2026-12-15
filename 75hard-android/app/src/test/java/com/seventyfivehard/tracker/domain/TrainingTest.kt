@@ -25,12 +25,12 @@ class TrainingTest {
 
     @Test fun todayIsWeek1UpperA() {
         assertEquals(1, Training.week(t, dec7))
-        assertEquals(SessionDay.UPPER_A, Training.gymDay(dec7))
-        assertEquals(PlanDay.FootballOrPosture, Training.plan(dec7.plusDays(1)))
-        assertEquals(SessionDay.LOWER_A, Training.gymDay(dec7.plusDays(2)))
-        assertEquals(SessionDay.UPPER_B, Training.gymDay(dec7.plusDays(4)))
-        assertEquals(PlanDay.RestOrWalk, Training.plan(dec7.plusDays(5)))
-        assertEquals(SessionDay.LOWER_B, Training.gymDay(dec7.plusDays(6)))
+        assertEquals("UPPER_A", Training.gymDay(t, dec7))
+        assertEquals(PlanDay.FootballOrPosture, Training.plan(t, dec7.plusDays(1)))
+        assertEquals("LOWER_A", Training.gymDay(t, dec7.plusDays(2)))
+        assertEquals("UPPER_B", Training.gymDay(t, dec7.plusDays(4)))
+        assertEquals(PlanDay.RestOrWalk, Training.plan(t, dec7.plusDays(5)))
+        assertEquals("LOWER_B", Training.gymDay(t, dec7.plusDays(6)))
         assertEquals(1, Training.week(t, dec7.plusDays(6)))
         assertEquals(2, Training.week(t, dec7.plusDays(7)))
         assertEquals(0, Training.week(t, dec7.minusDays(1)))
@@ -39,10 +39,10 @@ class TrainingTest {
     @Test fun deloadIsWeek7() {
         val jan18 = LocalDate.of(2027, 1, 18)
         assertEquals(7, Training.week(t, jan18))
-        assertTrue(Training.isDeload(7))
-        assertFalse(Training.isDeload(6))
+        assertTrue(Training.isDeload(t, 7))
+        assertFalse(Training.isDeload(t, 6))
         assertEquals(12, Training.week(t, LocalDate.of(2027, 2, 28)))
-        val s = Training.newSession(1, jan18, SessionDay.UPPER_A, 7)
+        val s = Training.newSession(1, jan18, "UPPER_A", 7)
         assertTrue(s.deload)
         assertEquals(2, s.exercises.first { it.exerciseId == "bench_press" }.sets.size) // 4 → 2
         assertEquals(2, s.exercises.first { it.exerciseId == "db_shoulder_press" }.sets.size) // 3 → 2
@@ -74,13 +74,13 @@ class TrainingTest {
 
     @Test fun placeholdersShowLastSession() {
         val data = TrainingData(sessions = listOf(session(1, "2026-12-07", listOf(60.0 to 8, 60.0 to 7, 60.0 to 6, 60.0 to 6))))
-        val next = Training.newSession(2, LocalDate.of(2026, 12, 14), SessionDay.UPPER_A, 2)
+        val next = Training.newSession(2, LocalDate.of(2026, 12, 14), "UPPER_A", 2)
         val ph = Training.placeholders(data, bench, next)
         assertEquals(4, ph.size)
         assertEquals(60.0, ph[0]!!.kg!!, 0.0)
         assertEquals(7, ph[1]!!.reps)
         // Deload: 60% of the last normal weight, rounded to 2.5.
-        val deload = Training.newSession(3, LocalDate.of(2027, 1, 18), SessionDay.UPPER_A, 7)
+        val deload = Training.newSession(3, LocalDate.of(2027, 1, 18), "UPPER_A", 7)
         assertEquals(35.0, Training.placeholders(data, bench, deload)[0]!!.kg!!, 0.0)
     }
 
@@ -183,16 +183,16 @@ class TrainingTest {
     @Test fun aDayCanHoldAnotherWorkout() {
         val tue = dec7.plusDays(1) // posture day in the split
         assertEquals(PlanDay.FootballOrPosture, Training.plan(t, tue))
-        val value = Training.planValue(PlanDay.Gym(SessionDay.UPPER_A), tue)
+        val value = Training.planValue(t, PlanDay.Gym("UPPER_A"), tue)
         assertEquals("UPPER_A", value)
         val picked = t.copy(dayPlan = mapOf(tue.toString() to value!!))
-        assertEquals(SessionDay.UPPER_A, Training.gymDay(picked, tue))
-        assertEquals(SessionDay.UPPER_A, Training.gymDay(picked, dec7)) // other days untouched
+        assertEquals("UPPER_A", Training.gymDay(picked, tue))
+        assertEquals("UPPER_A", Training.gymDay(picked, dec7)) // other days untouched
         // Picking the split's own plan stores nothing.
-        assertNull(Training.planValue(PlanDay.FootballOrPosture, tue))
+        assertNull(Training.planValue(t, PlanDay.FootballOrPosture, tue))
         assertEquals(PlanDay.RestOrWalk, Training.plan(t.copy(dayPlan = mapOf(dec7.toString() to Training.PLAN_REST)), dec7))
         // Unknown values fall back to the split.
-        assertEquals(Training.plan(dec7), Training.plan(t.copy(dayPlan = mapOf(dec7.toString() to "LEGS_C")), dec7))
+        assertEquals(Training.plan(t, dec7), Training.plan(t.copy(dayPlan = mapOf(dec7.toString() to "LEGS_C")), dec7))
     }
 
     @Test fun everyProgramExerciseIsOnTheMuscleMap() {
@@ -211,9 +211,9 @@ class TrainingTest {
         assertEquals(4.0, sets[m["ABS"]]!!, 0.0) // 2 rounds each of knee raises and plank, both main movers for abs
         // Next week's sessions don't count.
         assertTrue(Training.muscleSets(TrainingData(sessions = listOf(s)), dec7.plusDays(7)).isEmpty())
-        val planned = Training.plannedMuscleSets()
+        val planned = Training.plannedMuscleSets(t)
         assertTrue(planned.getValue(m["CHEST"]!!) >= 8.0)
-        assertTrue(Training.plannedMuscleSets(deload = true).getValue(m["CHEST"]!!) < planned.getValue(m["CHEST"]!!))
+        assertTrue(Training.plannedMuscleSets(t, deload = true).getValue(m["CHEST"]!!) < planned.getValue(m["CHEST"]!!))
     }
 
     @Test fun personalBestsFindTheTopSetAndE1rm() {
@@ -287,7 +287,7 @@ class TrainingTest {
         assertEquals(dec7, last[m["CHEST"]])
         assertNull(last[m["HAMSTRINGS"]])
         // From Monday 8 Dec (Tuesday), the next session with hamstrings as a main mover is Lower A on Wednesday.
-        assertEquals(dec7.plusDays(2) to SessionDay.LOWER_A, Training.nextSessionFor(t, m["HAMSTRINGS"]!!, dec7.plusDays(1)))
+        assertEquals(dec7.plusDays(2) to "LOWER_A", Training.nextSessionFor(t, m["HAMSTRINGS"]!!, dec7.plusDays(1)))
     }
 
     @Test fun absCircuitRoundsCountForRecovery() {
@@ -297,7 +297,7 @@ class TrainingTest {
         val withAbs = TrainingData(sessions = listOf(benchSession(1, "2026-12-07", 60.0 to 8).copy(absRounds = 1)))
         assertEquals(dec7, Training.lastTrained(withAbs)[m["ABS"]])
         // Every gym day ends with an abs circuit, so the next session for abs is the next gym day.
-        assertEquals(dec7.plusDays(2) to SessionDay.LOWER_A, Training.nextSessionFor(t, m["ABS"]!!, dec7.plusDays(1)))
+        assertEquals(dec7.plusDays(2) to "LOWER_A", Training.nextSessionFor(t, m["ABS"]!!, dec7.plusDays(1)))
     }
 
     @Test fun everyBackupHasADemoAndMuscles() {
@@ -312,13 +312,14 @@ class TrainingTest {
     }
 
     @Test fun backupsKeepTheSlotsSetsAndHaveTheirOwnHistory() {
-        val s = Training.newSession(1, dec7.plusDays(2), SessionDay.LOWER_A, 1, swaps = mapOf("back_squat" to "hack_squat", "lying_leg_curl" to "nope"))
+        val s = Training.newSession(1, dec7.plusDays(2), "LOWER_A", 1, t.copy(swaps = mapOf("back_squat" to "hack_squat", "lying_leg_curl" to "nope")))
         val squat = s.exercises.first()
         assertEquals("hack_squat", squat.exerciseId)
         assertEquals("back_squat", squat.slot)
         assertEquals(4, squat.sets.size)
         assertEquals("back_squat", Training.slotOf(squat))
-        assertEquals(4, Training.exerciseFor(squat)!!.sets)
+        assertEquals(4, Training.exerciseFor(t, "LOWER_A", squat).sets)
+        assertEquals("Hack squat (machine)", Training.exerciseFor(t, "LOWER_A", squat).name)
         // An unknown backup is ignored.
         assertEquals("lying_leg_curl", s.exercises.first { it.slot == null && it.exerciseId == "lying_leg_curl" }.exerciseId)
         // Swap back, and swap a slot with a done set: left alone.
@@ -345,5 +346,60 @@ class TrainingTest {
             benchSession(i.toLong(), d, 60.0 to 8).copy(finished = true)
         })
         assertEquals(3, Training.longestWeekStreak(weeks))
+    }
+
+    @Test fun rotationPlansGiveTheNextRoutine() {
+        val ppl = com.seventyfivehard.tracker.program.Plans.starters.first { it.name.startsWith("Push") }
+        val t2 = t.copy(plan = ppl)
+        val mon = dec7
+        // Nothing done yet: start at the top.
+        assertEquals("PUSH", Training.gymDay(t2, mon, today = mon))
+        val push = Training.newSession(1, mon, "PUSH", 1, t2).copy(finished = true)
+        val t3 = t2.copy(sessions = listOf(push))
+        // Today (Monday) shows what was done; Tuesday's next is Pull.
+        assertEquals("PUSH", Training.gymDay(t3, mon, today = mon.plusDays(1)))
+        assertEquals("PULL", Training.gymDay(t3, mon.plusDays(1), today = mon.plusDays(1)))
+        // Future days aren't planned in a rotation.
+        assertEquals(PlanDay.RestOrWalk, Training.plan(t3, mon.plusDays(3), today = mon.plusDays(1)))
+        // An unfinished workout doesn't move the rotation on.
+        val pullStarted = Training.newSession(2, mon.plusDays(1), "PULL", 1, t3)
+        assertEquals("PULL", Training.nextInRotation(t3.copy(sessions = listOf(push, pullStarted)), mon.plusDays(2)))
+        // A routine picked for a day wins.
+        assertEquals("LEGS", Training.gymDay(t3.copy(dayPlan = mapOf(mon.plusDays(1).toString() to "LEGS")), mon.plusDays(1), today = mon.plusDays(1)))
+    }
+
+    @Test fun starterPlansAreConsistent() {
+        com.seventyfivehard.tracker.program.Plans.starters.forEach { p ->
+            val ids = p.routines.map { it.id }
+            assertEquals(p.name, ids.size, ids.toSet().size)
+            (p.week.values.filter { it != "POSTURE" && it != "REST" } + p.rotation).forEach { assertTrue("${p.name}: $it", it in ids) }
+            assertTrue(p.name, p.routines.all { r -> r.items.isNotEmpty() && r.items.all { it.sets > 0 && it.repsMax >= it.repsMin } })
+        }
+        // The built-in plan keeps the original routine ids, so old workouts still match.
+        assertEquals(listOf("UPPER_A", "LOWER_A", "UPPER_B", "LOWER_B"), com.seventyfivehard.tracker.program.Plans.baxmax.routines.map { it.id })
+        // The abs circuit became a superset at the end of each routine.
+        val upperA = com.seventyfivehard.tracker.program.Plans.baxmax.routines.first()
+        assertTrue(upperA.items[upperA.items.size - 2].supersetWithNext)
+        assertEquals("plank", upperA.items.last().exerciseId)
+    }
+
+    @Test fun customExercisesAndBackupsByMuscle() {
+        val mine = com.seventyfivehard.tracker.data.CustomExercise("my1", "Landmine press", primary = listOf("SHOULDERS"), equipment = "barbell")
+        val plan = com.seventyfivehard.tracker.program.Plans.baxmax.let { p ->
+            p.copy(routines = p.routines.map { r -> if (r.id == "UPPER_A") r.copy(items = r.items + com.seventyfivehard.tracker.data.RoutineItem("my1", 3, 8, 10, 90)) else r })
+        }
+        val t2 = t.copy(plan = plan, customExercises = listOf(mine))
+        val s = Training.newSession(1, dec7, "UPPER_A", 1, t2)
+        assertTrue(s.exercises.any { it.exerciseId == "my1" })
+        val ex = com.seventyfivehard.tracker.program.Plans.exercise(t2, plan.routines.first().items.last())
+        assertEquals("Landmine press", ex.name)
+        assertTrue(ex.weighted)
+        assertEquals(listOf(com.seventyfivehard.tracker.program.Muscle.SHOULDERS), com.seventyfivehard.tracker.program.Library.work("my1", t2.customExercises)!!.primary)
+        // Backups: the routine's own list first, BaxMax picks included, never the slot itself.
+        val alts = com.seventyfivehard.tracker.program.Plans.alternatives(t2, "UPPER_A", "bench_press")
+        assertEquals("db_bench_press", alts.first())
+        assertFalse("bench_press" in alts)
+        // A routine that no longer exists still gives workouts a readable name.
+        assertEquals("Upper A", com.seventyfivehard.tracker.program.Plans.routineName(t2.copy(plan = plan.copy(routines = emptyList())), "UPPER_A"))
     }
 }

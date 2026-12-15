@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import com.seventyfivehard.tracker.data.AppData
 import com.seventyfivehard.tracker.domain.Training
 import com.seventyfivehard.tracker.domain.Training.DayActivity
-import com.seventyfivehard.tracker.program.SessionDay
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -178,9 +177,8 @@ fun CalendarScreen(vm: TrackerViewModel, data: AppData, start: LocalDate, today:
                 Text("Rest day", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(8.dp))
             }
             sessions.forEach { s ->
-                val day = SessionDay.valueOf(s.day)
                 ListRow(
-                    day.title,
+                    com.seventyfivehard.tracker.program.Plans.routineName(t, s.day, s.name),
                     subtitle = if (s.finished) "${Training.doneSetCount(s)} sets · ${formatVolume(Training.volume(s))}" else "Not finished · ${Training.doneSetCount(s)} sets ticked",
                     icon = Icons.Filled.FitnessCenter,
                     tint = MaterialTheme.colorScheme.primary,

@@ -8,6 +8,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,10 +74,13 @@ fun ExerciseAnimation(exerciseId: String, modifier: Modifier = Modifier) {
             .background(Color.White)
             .clickable { paused = !paused },
     ) {
-        when (val media = mediaMap[exerciseId]) {
+        when (val media = com.seventyfivehard.tracker.program.Library.media(exerciseId)) {
             is Media.Dataset -> DatasetFrames(media.id, second)
             is Media.Figure -> FigureFrames(media.kind, second)
-            null -> FigureFrames(FigureKind.PELVIC, second)
+            null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Filled.FitnessCenter, null, tint = Color(0xFF8E8BA8), modifier = Modifier.size(40.dp))
+                Text("No demo for this one", color = Color(0xFF6B6890), style = MaterialTheme.typography.bodySmall)
+            }
         }
         if (paused) {
             Icon(
@@ -81,6 +88,22 @@ fun ExerciseAnimation(exerciseId: String, modifier: Modifier = Modifier) {
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
                     .background(Color.Black.copy(alpha = 0.5f), MaterialTheme.shapes.small).padding(4.dp),
             )
+        }
+    }
+}
+
+/** A small still picture of an exercise for lists: its start frame, a drawn figure, or an icon. */
+@Composable
+fun ExerciseThumb(exerciseId: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Box(modifier.size(56.dp).clip(MaterialTheme.shapes.medium).background(Color.White), contentAlignment = Alignment.Center) {
+        when (val media = com.seventyfivehard.tracker.program.Library.media(exerciseId)) {
+            is Media.Dataset -> {
+                val bmp by produceState<Bitmap?>(null, media.id) { value = withContext(Dispatchers.IO) { ExerciseMedia.thumb(context, media.id) } }
+                bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            }
+            is Media.Figure -> FigureFrames(media.kind, 0f)
+            null -> Icon(Icons.Filled.FitnessCenter, null, tint = Color(0xFF8E8BA8), modifier = Modifier.size(24.dp))
         }
     }
 }

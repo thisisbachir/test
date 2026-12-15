@@ -66,7 +66,8 @@ data class Session(val day: SessionDay, val exercises: List<Exercise>, val abs: 
 
 /** What a weekday holds in the plan. */
 sealed interface PlanDay {
-    data class Gym(val day: SessionDay) : PlanDay
+    /** A gym workout: the id of a routine in the active plan. */
+    data class Gym(val routine: String) : PlanDay
     /** Football or rest, plus the standalone posture routine. */
     data object FootballOrPosture : PlanDay
     data object RestOrWalk : PlanDay
@@ -104,13 +105,13 @@ object Program {
     const val DELOAD_WEIGHT = 0.6
 
     val weekly: Map<DayOfWeek, PlanDay> = mapOf(
-        DayOfWeek.MONDAY to PlanDay.Gym(SessionDay.UPPER_A),
+        DayOfWeek.MONDAY to PlanDay.Gym(SessionDay.UPPER_A.name),
         DayOfWeek.TUESDAY to PlanDay.FootballOrPosture,
-        DayOfWeek.WEDNESDAY to PlanDay.Gym(SessionDay.LOWER_A),
+        DayOfWeek.WEDNESDAY to PlanDay.Gym(SessionDay.LOWER_A.name),
         DayOfWeek.THURSDAY to PlanDay.FootballOrPosture,
-        DayOfWeek.FRIDAY to PlanDay.Gym(SessionDay.UPPER_B),
+        DayOfWeek.FRIDAY to PlanDay.Gym(SessionDay.UPPER_B.name),
         DayOfWeek.SATURDAY to PlanDay.RestOrWalk,
-        DayOfWeek.SUNDAY to PlanDay.Gym(SessionDay.LOWER_B),
+        DayOfWeek.SUNDAY to PlanDay.Gym(SessionDay.LOWER_B.name),
     )
 
     private val deadHang = Exercise("dead_hang", "Dead hang", 1, 30, 45, 0, Lift.BODYWEIGHT, RepUnit.SECONDS,

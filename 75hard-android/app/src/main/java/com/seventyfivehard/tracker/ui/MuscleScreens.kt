@@ -117,7 +117,7 @@ fun BodyFigure(colors: Map<Muscle, Color>, modifier: Modifier = Modifier, showLa
 private fun weekRatios(data: AppData, today: LocalDate): Pair<Map<Muscle, Double>, Map<Muscle, Double>> {
     val monday = Life.weekStart(today)
     val done = Training.muscleSets(data.training, monday)
-    val planned = Training.plannedMuscleSets(Training.isDeload(Training.week(data.training, today)))
+    val planned = Training.plannedMuscleSets(data.training, Training.isDeload(data.training, Training.week(data.training, today)))
     return done to planned
 }
 
@@ -245,7 +245,7 @@ fun RecoveryInsight(data: AppData, today: LocalDate) {
     val t = data.training
     if (t.sessions.none { it.finished } || Training.week(t, today) < 1) return
     val last = remember(t.sessions) { Training.lastTrained(t) }
-    val planned = remember { Training.plannedMuscleSets() }
+    val planned = remember(t.plan) { Training.plannedMuscleSets(t) }
     val waiting = Muscle.entries
         .filter { readiness(last[it], today) == Readiness.UNTRAINED && (planned[it] ?: 0.0) >= 4 }
         .maxByOrNull { planned[it] ?: 0.0 } ?: return
@@ -262,7 +262,7 @@ fun RecoveryInsight(data: AppData, today: LocalDate) {
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    next?.let { (d, day) -> "${day.title} ${if (d == today) "today" else "on " + d.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }} takes care of that." }
+                    next?.let { (d, id) -> "${com.seventyfivehard.tracker.program.Plans.routineName(t, id)} ${if (d == today) "today" else "on " + d.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }} takes care of that." }
                         ?: "Nothing planned this week works them as a main mover.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -321,10 +321,10 @@ fun RecordsScreen(data: AppData, modifier: Modifier = Modifier) {
             SectionLabel("Best lifts")
             Panel(padding = 8.dp) {
                 bests.forEachIndexed { i, b ->
-                    val ex = Program.exercise(b.exerciseId)
+                    val ex = libraryExercise(data.training, b.exerciseId)
                     val fresh = b.lastPr?.let { !it.isBefore(recentFrom) } == true
                     ListRow(
-                        ex?.name ?: b.exerciseId,
+                        ex.name,
                         subtitle = listOfNotNull(
                             "Best ${setText(b.best, ex)} (${b.bestDate.format(shortDay)})",
                             b.e1rm?.let { "1RM about ${Training.formatKg(Training.roundTo(it, 0.5))} kg" },
