@@ -4,7 +4,7 @@
     <!--
         Internet is used for things you start yourself: AI meal scans (OpenRouter, your key),
         reading your WHOOP data (your WHOOP developer app), importing body scan reports from a
-        Youjiu link you share, and cloud backup to your own website, encrypted on the phone first. Retention (unless you include it), books and photos never
+        Youjiu link you share or from your inbox (read-only, if you connect it), and cloud backup to your own website, encrypted on the phone first. Retention (unless you include it), books and photos never
         leave the phone.
     -->
     <uses-permission android:name="android.permission.INTERNET" />

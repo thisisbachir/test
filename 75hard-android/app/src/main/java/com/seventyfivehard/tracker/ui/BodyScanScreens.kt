@@ -78,6 +78,12 @@ private fun deltaColor(delta: Double, better: Better): Color = when {
     else -> MaterialTheme.tones.danger
 }
 
+private fun Metric.show(v: Double): String = num(v, decimals) + when (unit) {
+    "%" -> "%"
+    "", "level" -> ""
+    else -> " $unit"
+}
+
 private fun deltaText(delta: Double, decimals: Int): String =
     (if (delta > 0) "+" else if (delta < 0) "−" else "±") + num(abs(delta), decimals)
 
@@ -109,6 +115,9 @@ fun BodyScansScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Mo
                 icon = Icons.Filled.Download, enabled = !busy && link.contains("youjiuhealth"))
         }
 
+        Spacer(Modifier.height(10.dp))
+        ReportMailPanel(vm)
+
         val latest = scans.lastOrNull()
         if (latest == null) {
             Text("Each report also brings in your earlier scans, so one link fills your history.",
@@ -130,7 +139,7 @@ fun BodyScansScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Mo
                         val last = points.last().second
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(m.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                            Text("${num(last, m.decimals)} ${m.unit}", style = MaterialTheme.typography.titleSmall)
+                            Text(m.show(last), style = MaterialTheme.typography.titleSmall)
                             Spacer(Modifier.width(8.dp))
                             Text(deltaText(last - first, m.decimals), style = MaterialTheme.typography.labelMedium, color = deltaColor(last - first, m.better))
                         }
@@ -185,7 +194,7 @@ fun LatestScanCard(data: AppData, s: BodyScan, onClick: () -> Unit) {
                         Modifier.weight(1f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp),
                     ) {
                         Text(m.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(v?.let { "${num(it, m.decimals)}${if (m.unit == "%") "%" else if (m.unit.isNotEmpty() && m.unit != "level") " ${m.unit}" else ""}" } ?: "–",
+                        Text(v?.let { m.show(it) } ?: "–",
                             style = MaterialTheme.typography.titleLarge)
                         if (v != null && p != null) {
                             Text("${deltaText(v - p, m.decimals)} since last", style = MaterialTheme.typography.labelSmall, color = deltaColor(v - p, m.better))
@@ -332,8 +341,7 @@ private fun MetricRow(m: Metric, s: BodyScan, prev: BodyScan?) {
                 Text(deltaText(v - p, m.decimals), style = MaterialTheme.typography.labelMedium, color = deltaColor(v - p, m.better))
                 Spacer(Modifier.width(10.dp))
             }
-            Text("${num(v, m.decimals)}${if (m.unit == "%") "%" else if (m.unit.isNotEmpty() && m.unit != "level") " ${m.unit}" else ""}",
-                style = MaterialTheme.typography.titleMedium)
+            Text(m.show(v), style = MaterialTheme.typography.titleMedium)
         }
         if (range != null) {
             Spacer(Modifier.height(6.dp))
@@ -396,5 +404,71 @@ private fun PostureRow(f: PostureFinding) {
                 Text(f.advice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+/** Automatic import: the app checks your inbox (read-only) for new report emails. */
+@Composable
+private fun ReportMailPanel(vm: TrackerViewModel) {
+    val mail by vm.mail.collectAsStateWithLifecycle()
+    var email by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var show by remember { mutableStateOf(false) }
+    var stopping by remember { mutableStateOf(false) }
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBubble(Icons.Filled.MarkEmailRead, MaterialTheme.tones.info)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Get reports automatically", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    when {
+                        mail.busy -> "Checking your email…"
+                        mail.connected && mail.lastCheck > 0 -> "${mail.email} · checked ${java.time.Instant.ofEpochMilli(mail.lastCheck).atZone(java.time.ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d MMM, HH:mm"))}"
+                        mail.connected -> mail.email
+                        else -> "New report emails are imported when you open the app"
+                    },
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        mail.error?.let { Text(it, color = MaterialTheme.tones.danger, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp)) }
+        if (mail.connected) {
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { vm.checkReportMail(manual = true) }, enabled = !mail.busy) { Text("Check now") }
+                TextButton(onClick = { stopping = true }) { Text("Stop", color = MaterialTheme.tones.danger) }
+            }
+            Text("Checks at most every 3 hours, when you open the app. Read-only: nothing in your inbox is marked, moved or deleted.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+        } else {
+            Text(
+                "BaxMax reads your inbox only to find report links, and keeps nothing else. It needs an authorization code, " +
+                    "not your password. In QQ Mail: Settings → Account → POP3/IMAP/SMTP service → turn on IMAP/SMTP → Generate authorization code.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
+            )
+            OutlinedTextField(email, { email = it.trim() }, label = { Text("Email address") }, placeholder = { Text("you@qq.com") }, singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email),
+                modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(code, { code = it }, label = { Text("Authorization code") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                visualTransformation = if (show) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
+                supportingText = { Text("Stays on this phone only. You can revoke it in QQ Mail any time.") },
+                trailingIcon = {
+                    IconButton(onClick = { show = !show }) { Icon(if (show) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (show) "Hide" else "Show") }
+                })
+            Spacer(Modifier.height(8.dp))
+            BigButton(if (mail.busy) "Connecting…" else "Connect email", { vm.connectReportMail(email, code) }, Modifier.fillMaxWidth(),
+                icon = Icons.Filled.Mail, enabled = !mail.busy && email.contains('@') && code.trim().length >= 6)
+        }
+    }
+    if (stopping) {
+        AlertDialog(
+            onDismissRequest = { stopping = false },
+            title = { Text("Stop checking your email?") },
+            text = { Text("The code is removed from this phone. Your scans stay. Also revoke the code in QQ Mail if you won't use it again.") },
+            confirmButton = { TextButton(onClick = { stopping = false; vm.disconnectReportMail() }) { Text("Stop", color = MaterialTheme.tones.danger) } },
+            dismissButton = { TextButton(onClick = { stopping = false }) { Text("Cancel") } },
+        )
     }
 }

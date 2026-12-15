@@ -331,6 +331,89 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // Reports by email: the app checks your inbox (read-only) for new report links.
+
+    data class MailStatus(val connected: Boolean = false, val email: String = "", val lastCheck: Long = 0,
+        val found: Int = 0, val busy: Boolean = false, val error: String? = null)
+
+    private val _mail = MutableStateFlow(MailStatus())
+    val mail: StateFlow<MailStatus> = _mail.asStateFlow()
+
+    private fun refreshMail(busy: Boolean = _mail.value.busy, error: String? = _mail.value.error) {
+        val app = getApplication<Application>()
+        val auth = com.seventyfivehard.tracker.data.MailAuth
+        _mail.value = MailStatus(auth.connected(app), auth.email(app), auth.lastCheck(app), auth.found(app), busy, error)
+    }
+
+    /** Checks the login, remembers it on this phone only, then looks for reports. */
+    fun connectReportMail(email: String, code: String) {
+        com.seventyfivehard.tracker.data.MailAuth.save(getApplication(), email, code)
+        checkReportMail(manual = true, firstTime = true)
+    }
+
+    fun disconnectReportMail() {
+        com.seventyfivehard.tracker.data.MailAuth.disconnect(getApplication())
+        refreshMail(busy = false, error = null)
+    }
+
+    /**
+     * Looks for new report emails and imports them. Automatic checks run at most every 3 hours;
+     * the first one looks back 6 months.
+     */
+    fun checkReportMail(manual: Boolean, firstTime: Boolean = false) {
+        val app = getApplication<Application>()
+        val auth = com.seventyfivehard.tracker.data.MailAuth
+        val code = auth.code(app) ?: return
+        if (_mail.value.busy) return
+        if (!manual && System.currentTimeMillis() - auth.lastCheck(app) < 3 * 3_600_000L) return
+        viewModelScope.launch {
+            refreshMail(busy = true, error = null)
+            try {
+                val imported = withContext(Dispatchers.IO) {
+                    val email = auth.email(app)
+                    val since = if (auth.lastCheck(app) == 0L) java.time.LocalDate.now().minusMonths(6)
+                        else java.time.LocalDate.now().minusDays(14)
+                    val found = com.seventyfivehard.tracker.data.ImapClient(com.seventyfivehard.tracker.data.ReportMail.imapHost(email)).use { c ->
+                        com.seventyfivehard.tracker.data.ReportMail.check(c, email, code, since, auth.uidValidity(app), auth.lastUid(app))
+                    }
+                    val known = data.value.bodyScans.map { it.id }.toSet()
+                    // Newest report first: it also carries the earlier scans, so older emails are often already covered.
+                    var added = 0
+                    for (link in found.links.take(10)) {
+                        if (link.id in known || data.value.bodyScans.any { it.id == link.id }) continue
+                        val scans = try {
+                            com.seventyfivehard.tracker.data.Youjiu.parse(com.seventyfivehard.tracker.data.Youjiu.fetch(link))
+                        } catch (e: com.seventyfivehard.tracker.data.YoujiuException) { continue }
+                        var r: com.seventyfivehard.tracker.domain.BodyScans.ImportResult? = null
+                        repo.update { d -> com.seventyfivehard.tracker.domain.BodyScans.import(d, scans).also { r = it }.data }
+                        added += r?.added ?: 0
+                    }
+                    auth.checked(app, found.uidValidity, found.lastUid, added)
+                    added
+                }
+                refreshMail(busy = false, error = null)
+                when {
+                    imported > 0 -> _messages.value = if (imported == 1) "New body scan from your email" else "$imported body scans from your email"
+                    manual -> _messages.value = if (firstTime) "Connected. No new reports yet." else "No new reports"
+                }
+            } catch (e: com.seventyfivehard.tracker.data.MailException) {
+                if (e.badLogin && firstTime) auth.disconnect(app)
+                refreshMail(busy = false, error = e.message)
+                if (manual) _messages.value = e.message
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = "Mail check failed: ${e.message ?: e.javaClass.simpleName}"
+                refreshMail(busy = false, error = msg)
+                if (manual) _messages.value = msg
+            }
+        }
+    }
+
+    init {
+        refreshMail()
+    }
+
     fun deleteBodyScan(id: Long) = repo.update { d -> d.copy(bodyScans = d.bodyScans.filter { it.id != id }) }
 
     // ---- Cloud sync (your own Hostinger site, end-to-end encrypted) ----
@@ -527,7 +610,10 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     /** On opening the app: cloud first (so a newer copy lands before anything else), then WHOOP. */
     fun onAppResume() {
         refreshToday()
-        syncCloud(manual = false) { syncWhoop(force = false) }
+        syncCloud(manual = false) {
+            syncWhoop(force = false)
+            checkReportMail(manual = false)
+        }
     }
 
     /** Pulls recent WHOOP data. Without [force], at most every 15 minutes (it runs each time the app opens). */
