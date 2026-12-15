@@ -69,13 +69,27 @@ object Training {
     fun targetSets(exercise: Exercise, deload: Boolean): Int =
         if (deload) ceil(exercise.sets / 2.0).toInt() else exercise.sets
 
-    fun newSession(id: Long, date: LocalDate, day: SessionDay, week: Int): WorkoutSession {
+    fun newSession(id: Long, date: LocalDate, day: SessionDay, week: Int, swaps: Map<String, String> = emptyMap()): WorkoutSession {
         val deload = isDeload(week)
         val exercises = Program.sessions.getValue(day).exercises.map { ex ->
-            ExerciseLog(ex.id, List(targetSets(ex, deload)) { SetLog() })
+            // A backup you chose to always use takes the slot, keeping its sets.
+            val backup = swaps[ex.id]?.takeIf { id -> Program.alternatives[ex.id].orEmpty().any { it.id == id } }
+            ExerciseLog(backup ?: ex.id, List(targetSets(ex, deload)) { SetLog() }, slot = if (backup != null) ex.id else null)
         }
         return WorkoutSession(id = id, date = date.toString(), day = day.name, week = week, deload = deload, exercises = exercises)
     }
+
+    /** The program exercise a log fills (itself, unless a backup was swapped in). */
+    fun slotOf(log: ExerciseLog): String = log.slot ?: log.exerciseId
+
+    /** The exercise actually done in a log, with the slot's sets and reps for backups. */
+    fun exerciseFor(log: ExerciseLog): Exercise? = Program.exercise(log.exerciseId, log.slot)
+
+    /** Swaps the exercise in a slot. Done sets stay with the old exercise, so this is only for untouched slots. */
+    fun swap(s: WorkoutSession, slot: String, newId: String): WorkoutSession = s.copy(exercises = s.exercises.map { log ->
+        if (slotOf(log) != slot || log.sets.any { it.done }) log
+        else log.copy(exerciseId = newId, slot = if (newId == slot) null else slot, sets = log.sets.map { SetLog() })
+    })
 
     fun sessionOn(t: TrainingData, date: LocalDate): WorkoutSession? =
         t.sessions.lastOrNull { it.date == date.toString() }
@@ -324,6 +338,38 @@ object Training {
     }
 
     // ------------------------------------------------------------ stats
+
+    /** What a day holds, for the calendar: a finished gym workout beats a started one beats posture or football. */
+    enum class DayActivity { NONE, OTHER, STARTED, GYM }
+
+    fun activity(t: TrainingData, date: LocalDate): DayActivity {
+        val key = date.toString()
+        val sessions = t.sessions.filter { it.date == key }
+        return when {
+            sessions.any { it.finished } -> DayActivity.GYM
+            sessions.any { s -> doneSetCount(s) > 0 } -> DayActivity.STARTED
+            key in t.posture || key in t.football -> DayActivity.OTHER
+            else -> DayActivity.NONE
+        }
+    }
+
+    /** Activity for every day from [from] to [to], both included. */
+    fun activityRange(t: TrainingData, from: LocalDate, to: LocalDate): Map<LocalDate, DayActivity> =
+        generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.associateWith { activity(t, it) }
+
+    /** Most weeks in a row with a finished workout, ever. */
+    fun longestWeekStreak(t: TrainingData): Int {
+        val weeks = t.sessions.filter { it.finished }.map { LocalDate.parse(it.date).let { d -> d.minusDays(d.dayOfWeek.value - 1L) } }.toSortedSet()
+        var best = 0
+        var run = 0
+        var prev: LocalDate? = null
+        weeks.forEach { w ->
+            run = if (prev != null && prev!!.plusWeeks(1) == w) run + 1 else 1
+            best = maxOf(best, run)
+            prev = w
+        }
+        return best
+    }
 
     data class Lifetime(val workouts: Int, val sets: Int, val kg: Double, val minutes: Int)
 

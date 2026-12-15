@@ -299,4 +299,51 @@ class TrainingTest {
         // Every gym day ends with an abs circuit, so the next session for abs is the next gym day.
         assertEquals(dec7.plusDays(2) to SessionDay.LOWER_A, Training.nextSessionFor(t, m["ABS"]!!, dec7.plusDays(1)))
     }
+
+    @Test fun everyBackupHasADemoAndMuscles() {
+        Program.alternatives.forEach { (slot, alts) ->
+            alts.forEach { a ->
+                assertTrue("${a.id} has no picture", a.id in mediaMap)
+                assertTrue("${a.id} isn't on the muscle map", a.id in com.seventyfivehard.tracker.program.Muscles.byExercise)
+                assertTrue("${a.id} can't stand in for itself", a.id != slot)
+            }
+        }
+        assertEquals("Hack squat (machine)", Program.exercise("hack_squat")!!.name)
+    }
+
+    @Test fun backupsKeepTheSlotsSetsAndHaveTheirOwnHistory() {
+        val s = Training.newSession(1, dec7.plusDays(2), SessionDay.LOWER_A, 1, swaps = mapOf("back_squat" to "hack_squat", "lying_leg_curl" to "nope"))
+        val squat = s.exercises.first()
+        assertEquals("hack_squat", squat.exerciseId)
+        assertEquals("back_squat", squat.slot)
+        assertEquals(4, squat.sets.size)
+        assertEquals("back_squat", Training.slotOf(squat))
+        assertEquals(4, Training.exerciseFor(squat)!!.sets)
+        // An unknown backup is ignored.
+        assertEquals("lying_leg_curl", s.exercises.first { it.slot == null && it.exerciseId == "lying_leg_curl" }.exerciseId)
+        // Swap back, and swap a slot with a done set: left alone.
+        val back = Training.swap(s, "back_squat", "back_squat").exercises.first()
+        assertEquals("back_squat", back.exerciseId)
+        assertNull(back.slot)
+        val started = s.copy(exercises = s.exercises.map { if (it.exerciseId == "romanian_deadlift") it.copy(sets = listOf(SetLog(60.0, 8, done = true))) else it })
+        assertEquals("romanian_deadlift", Training.swap(started, "romanian_deadlift", "db_romanian_deadlift").exercises.first { Training.slotOf(it) == "romanian_deadlift" }.exerciseId)
+        // The backup's own records: a hack squat set isn't compared with back squats.
+        val done = s.copy(exercises = s.exercises.map { if (it.exerciseId == "hack_squat") it.copy(sets = listOf(SetLog(120.0, 8, done = true))) else it }, finished = true)
+        val t2 = TrainingData(sessions = listOf(done))
+        assertEquals(120.0, Training.personalBests(t2).first { it.exerciseId == "hack_squat" }.best.kg!!, 0.0)
+        assertTrue(Training.personalBests(t2).none { it.exerciseId == "back_squat" })
+    }
+
+    @Test fun calendarActivity() {
+        val finished = benchSession(1, "2026-12-07", 60.0 to 8).copy(finished = true)
+        val started = benchSession(2, "2026-12-09", 60.0 to 8)
+        val t2 = TrainingData(sessions = listOf(finished, started), posture = setOf("2026-12-08"), football = setOf("2026-12-10"))
+        val days = Training.activityRange(t2, dec7, dec7.plusDays(4))
+        assertEquals(listOf(Training.DayActivity.GYM, Training.DayActivity.OTHER, Training.DayActivity.STARTED, Training.DayActivity.OTHER, Training.DayActivity.NONE),
+            days.values.toList())
+        val weeks = TrainingData(sessions = listOf("2026-11-02", "2026-11-09", "2026-11-23", "2026-11-30", "2026-12-07").mapIndexed { i, d ->
+            benchSession(i.toLong(), d, 60.0 to 8).copy(finished = true)
+        })
+        assertEquals(3, Training.longestWeekStreak(weeks))
+    }
 }

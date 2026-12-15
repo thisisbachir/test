@@ -81,6 +81,12 @@ class ScreenshotTest {
     @Test fun foodSettingsLight() = route("20_food_settings", { Routes.FOOD_SETTINGS }, false)
     @Test fun musclesDark() = route("21_muscles", { Routes.MUSCLES }, true)
     @Test fun recordsLight() = route("22_records", { Routes.RECORDS }, false)
+    @Test fun calendarDark() = route("23_calendar", { Routes.calendar(today.minusDays(2)) }, true)
+    @Test fun swappedSessionLight() = shot("24_session_swapped", false) { vm, d ->
+        val s = d.training.sessions.last()
+        androidx.compose.runtime.LaunchedEffect(Unit) { vm.swapExercise(s.id, "romanian_deadlift", "db_romanian_deadlift", always = false) }
+        AppScaffold(Tab.TODAY, {}, showTabs = false) { m -> RouteScreen(Routes.session(s.id), vm, d, today, m) }
+    }
 
     @Test fun sessionLight() = route("06_session", { d -> Routes.session(d.training.sessions.last().id) }, false)
     @Test fun sessionDark() = route("06_session", { d -> Routes.session(d.training.sessions.last().id) }, true)

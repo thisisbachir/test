@@ -207,10 +207,57 @@ object Program {
     const val PELVIC_SETS_TARGET = 2
     const val PELVIC_SETS_MAX = 3
 
-    /** Every exercise, for history and the library. */
+    /**
+     * Backups for each lift, for when the machine is taken or the gym doesn't have it. A backup
+     * keeps the slot's sets, reps and rest. Some are other lifts from the program (same history).
+     */
+    val alternatives: Map<String, List<Exercise>> by lazy {
+        val byId = sessions.values.flatMap { it.exercises }.associateBy { it.id }
+        fun base(id: String) = byId.getValue(id)
+        fun alt(slot: String, id: String, name: String, lift: Lift? = null, barbell: Boolean = false, cue: String = "") =
+            base(slot).copy(id = id, name = name, lift = lift ?: base(slot).lift, barbell = barbell, cue = cue, videoUrl = null)
+        val seatedRow = alt("chest_supported_row", "seated_cable_row", "Seated cable row")
+        val gobletSquat = alt("back_squat", "goblet_squat", "Goblet squat", Lift.LOWER, cue = "Hold the weight at your chest, sit between your heels")
+        val hackSquat = alt("back_squat", "hack_squat", "Hack squat (machine)", Lift.HEAVY_LOWER)
+        mapOf(
+            "bench_press" to listOf(
+                alt("bench_press", "db_bench_press", "Dumbbell bench press"),
+                alt("bench_press", "machine_chest_press", "Machine chest press"),
+            ),
+            "chest_supported_row" to listOf(seatedRow, base("one_arm_db_row")),
+            "db_shoulder_press" to listOf(alt("db_shoulder_press", "machine_shoulder_press", "Machine shoulder press")),
+            "lat_pulldown" to listOf(alt("lat_pulldown", "close_grip_pulldown", "Close-grip pulldown"), base("pull_up")),
+            "face_pull" to listOf(base("reverse_fly"), alt("face_pull", "cable_rear_delt_fly", "Cable rear delt fly")),
+            "db_curl" to listOf(base("hammer_curl"), alt("db_curl", "barbell_curl", "Barbell curl"), alt("db_curl", "cable_curl", "Cable curl")),
+            "triceps_pushdown" to listOf(alt("triceps_pushdown", "rope_pushdown", "Rope pushdown"), base("overhead_triceps_extension")),
+            "back_squat" to listOf(hackSquat, alt("back_squat", "smith_squat", "Smith machine squat", barbell = false), gobletSquat, base("leg_press")),
+            "romanian_deadlift" to listOf(alt("romanian_deadlift", "db_romanian_deadlift", "Dumbbell Romanian deadlift"), alt("romanian_deadlift", "cable_pull_through", "Cable pull-through")),
+            "bulgarian_split_squat" to listOf(alt("bulgarian_split_squat", "db_lunge", "Dumbbell lunge")),
+            "lying_leg_curl" to listOf(alt("lying_leg_curl", "seated_leg_curl", "Seated leg curl")),
+            "standing_calf_raise" to listOf(base("seated_calf_raise"), alt("standing_calf_raise", "leg_press_calf_raise", "Calf raise on the leg press")),
+            "pull_up" to listOf(base("lat_pulldown"), alt("pull_up", "close_grip_pulldown", "Close-grip pulldown")),
+            "incline_db_press" to listOf(alt("incline_db_press", "incline_barbell_press", "Incline barbell press", barbell = true), alt("incline_db_press", "machine_incline_press", "Machine incline press")),
+            "one_arm_db_row" to listOf(seatedRow, base("chest_supported_row")),
+            "cable_lateral_raise" to listOf(alt("cable_lateral_raise", "db_lateral_raise", "Dumbbell lateral raise")),
+            "reverse_fly" to listOf(base("face_pull"), alt("reverse_fly", "cable_rear_delt_fly", "Cable rear delt fly")),
+            "hammer_curl" to listOf(base("db_curl"), alt("hammer_curl", "cable_curl", "Cable curl")),
+            "overhead_triceps_extension" to listOf(alt("overhead_triceps_extension", "skullcrusher", "EZ-bar skullcrusher"), base("triceps_pushdown")),
+            "deadlift" to listOf(alt("deadlift", "conventional_deadlift", "Conventional barbell deadlift", barbell = true), base("romanian_deadlift")),
+            "leg_press" to listOf(hackSquat, gobletSquat),
+            "hip_thrust" to listOf(alt("hip_thrust", "barbell_glute_bridge", "Barbell glute bridge", barbell = true), alt("hip_thrust", "cable_pull_through", "Cable pull-through")),
+            "leg_extension" to listOf(gobletSquat),
+            "seated_calf_raise" to listOf(base("standing_calf_raise"), alt("seated_calf_raise", "leg_press_calf_raise", "Calf raise on the leg press")),
+        )
+    }
+
+    /** Every exercise, for history and the library: the program's plus the backups. */
     val allExercises: List<Exercise> by lazy {
-        sessions.values.flatMap { it.exercises + it.abs.a + it.abs.b }.distinctBy { it.id }
+        (sessions.values.flatMap { it.exercises + it.abs.a + it.abs.b } + alternatives.values.flatten()).distinctBy { it.id }
     }
 
     fun exercise(id: String): Exercise? = allExercises.firstOrNull { it.id == id }
+
+    /** A backup as defined for [slot] (its sets and reps), else the exercise itself. */
+    fun exercise(id: String, slot: String?): Exercise? =
+        slot?.let { s -> alternatives[s]?.firstOrNull { it.id == id } } ?: exercise(id)
 }

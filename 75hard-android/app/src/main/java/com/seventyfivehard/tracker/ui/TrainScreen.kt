@@ -134,6 +134,9 @@ fun TrainScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
                 modifier = Modifier.padding(horizontal = 8.dp))
         }
 
+        SectionLabel("Workout calendar")
+        CalendarCard(data, today)
+
         SectionLabel("History")
         if (history.isEmpty()) {
             Panel {

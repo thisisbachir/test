@@ -130,6 +130,8 @@ data class TrainingData(
     val plates: List<Double> = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25),
     /** Show the reps-in-reserve column on sets. */
     val trackRir: Boolean = true,
+    /** Backups you always use: program exercise id -> backup id (see Program.alternatives). */
+    val swaps: Map<String, String> = emptyMap(),
     /** Workout screen: one exercise at a time (true) or the whole list. */
     val focusMode: Boolean = true,
     /** Days where you picked a different workout: ISO date -> SessionDay name, "POSTURE" or "REST". */
@@ -160,6 +162,8 @@ data class WorkoutSession(
 data class ExerciseLog(
     val exerciseId: String,
     val sets: List<SetLog> = emptyList(),
+    /** The program exercise this log stands in for, when a backup was swapped in; null otherwise. */
+    val slot: String? = null,
 )
 
 @Serializable

@@ -93,6 +93,7 @@ object Routes {
     fun routine(day: com.seventyfivehard.tracker.program.SessionDay) = "routine:${day.name}"
     fun foodAdd(date: LocalDate, meal: com.seventyfivehard.tracker.data.Meal) = "foodadd:$date:${meal.name}"
     fun foodScan(date: LocalDate, meal: com.seventyfivehard.tracker.data.Meal) = "foodscan:$date:${meal.name}"
+    fun calendar(date: LocalDate) = "calendar:$date"
     const val FOOD_SETTINGS = "foodsettings"
     const val MORE = "more"
     const val RECORDS = "records"
@@ -224,6 +225,7 @@ fun RouteScreen(route: String, vm: TrackerViewModel, data: AppData, today: Local
         "foodscan" -> FoodScanScreen(vm, data, LocalDate.parse(arg.substringBefore(':')),
             com.seventyfivehard.tracker.data.Meal.valueOf(arg.substringAfter(':')), modifier)
         Routes.FOOD_SETTINGS -> FoodSettingsScreen(vm, data, today, modifier)
+        "calendar" -> CalendarScreen(vm, data, LocalDate.parse(arg), today, modifier)
         Routes.MORE -> MoreScreen(data, today, modifier)
         Routes.RECORDS -> RecordsScreen(data, modifier)
         Routes.MUSCLES -> MuscleMapScreen(data, today, modifier)

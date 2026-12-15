@@ -136,7 +136,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         if (existing != null) return existing.id
         val id = System.currentTimeMillis()
         val week = Training.week(data.value.training, date)
-        repo.update { d -> d.copy(training = d.training.copy(sessions = d.training.sessions + Training.newSession(id, date, day, week))) }
+        repo.update { d -> d.copy(training = d.training.copy(sessions = d.training.sessions + Training.newSession(id, date, day, week, d.training.swaps))) }
         return id
     }
 
@@ -163,6 +163,14 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateTraining(transform: (TrainingData) -> TrainingData) = repo.update { it.copy(training = transform(it.training)) }
+
+    /** Swap in a backup (or back to the original) for one slot today, and optionally for every future session. */
+    fun swapExercise(sessionId: Long, slot: String, newId: String, always: Boolean) = repo.update { d ->
+        val t = d.training
+        // The checkbox means "remember this choice": unticked, any remembered backup for the slot is forgotten.
+        val swaps = if (!always || newId == slot) t.swaps - slot else t.swaps + (slot to newId)
+        d.copy(training = t.copy(swaps = swaps, sessions = t.sessions.map { if (it.id == sessionId) Training.swap(it, slot, newId) else it }))
+    }
 
     /** Moves a workout to another date (e.g. logged on the wrong day); its week number follows. */
     fun moveSession(id: Long, date: LocalDate) = repo.update { d ->

@@ -84,7 +84,8 @@ fun SessionScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, modifier
     val doneSets = Training.doneSetCount(session)
     val allSets = Training.totalSetCount(session)
     val current = Training.currentExercise(session)
-    val lifts = program.exercises.filter { ex -> session.exercises.any { it.exerciseId == ex.id } }
+    // What's actually done in each slot of the program: the planned lift, or the backup swapped in.
+    val lifts = program.exercises.mapNotNull { slot -> session.exercises.firstOrNull { Training.slotOf(it) == slot.id }?.let { Training.exerciseFor(it) } }
     val steps: List<Step> = listOf(Step.WarmUp) + lifts.indices.map { Step.Lift(it) } + Step.Abs + Step.CoolDown
     // Open where you left off: the first lift with a set to do, else abs, else the cool-down.
     var page by rememberSaveable(sessionId) {
@@ -406,6 +407,17 @@ private fun ExerciseCard(
     val work = Muscles.byExercise[ex.id]
     // The weight you're about to lift: the next set's typed number, else last time's.
     val nextIndex = log.sets.indexOfFirst { !it.done }
+    var swapping by remember { mutableStateOf(false) }
+    if (swapping) {
+        SwapSheet(
+            data = data,
+            session = session,
+            slot = Training.slotOf(log),
+            currentId = ex.id,
+            onPick = { id, always -> vm.swapExercise(session.id, Training.slotOf(log), id, always); swapping = false },
+            onDismiss = { swapping = false },
+        )
+    }
     val workKg = log.sets.getOrNull(nextIndex)?.kg ?: placeholders.getOrNull(nextIndex.coerceAtLeast(0))?.kg
         ?: log.sets.firstOrNull()?.kg ?: placeholders.firstOrNull()?.kg
 
@@ -430,6 +442,12 @@ private fun ExerciseCard(
                 }
             }
             if (allDone) CheckDot(true, Modifier.padding(start = 4.dp))
+            val slot = Training.slotOf(log)
+            if (log.sets.none { it.done } && !session.finished && Program.alternatives[slot].orEmpty().isNotEmpty()) {
+                IconButton(onClick = { swapping = true }) {
+                    Icon(Icons.Filled.SwapHoriz, "Swap ${ex.name} for another exercise", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
             IconButton(onClick = { nav.push(Routes.exercise(ex.id)) }) {
                 Icon(Icons.Filled.Info, "How to do it", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -517,6 +535,68 @@ private fun ExerciseCard(
             if (log.sets.size > 1) {
                 TextButton(onClick = { vm.changeSetCount(session.id, ex.id, -1) }) {
                     Icon(Icons.Filled.Remove, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Remove set")
+                }
+            }
+        }
+    }
+}
+
+/** Machine taken? Pick a backup for this slot: today only, or from now on. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwapSheet(data: AppData, session: WorkoutSession, slot: String, currentId: String, onPick: (String, Boolean) -> Unit, onDismiss: () -> Unit) {
+    val nav = LocalNav.current
+    val original = Program.exercise(slot) ?: return
+    // Each exercise once per workout: skip backups another slot already uses.
+    val usedElsewhere = session.exercises.filter { Training.slotOf(it) != slot }.map { it.exerciseId }.toSet()
+    val options = (listOf(original) + Program.alternatives[slot].orEmpty()).filter { it.id !in usedElsewhere }
+    var always by remember { mutableStateOf(data.training.swaps[slot] != null) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
+            Text("Swap ${original.name.lowercase()}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 4.dp))
+            Text("Same sets, reps and rest. Each exercise keeps its own history and records.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+            options.forEach { option ->
+                val selected = option.id == currentId
+                val best = remember(data.training.sessions, option.id) { Training.exerciseHistory(data.training, option.id).lastOrNull() }
+                val work = Muscles.byExercise[option.id]
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 3.dp)
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                        .clickable { onPick(option.id, always) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (work != null) {
+                        BodyMap(work.primary.associateWith { 1f } + work.secondary.associateWith { 0.5f }, Modifier.width(44.dp), showLabels = false)
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(option.name + if (option.id == slot) " (planned)" else "", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        Text(
+                            listOfNotNull(work?.primary?.joinToString { it.label }, best?.let { "last ${setText(it.best, option)}" }).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = { nav.push(Routes.exercise(option.id)) }) {
+                        Icon(Icons.Filled.PlayCircle, "How to do ${option.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (selected) Icon(Icons.Filled.CheckCircle, "Current", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { always = !always }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = always, onCheckedChange = { always = it })
+                Column {
+                    Text("Use it in every future workout", style = MaterialTheme.typography.bodyLarge)
+                    Text("For a lift your gym doesn't have. Change it back here any time.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
