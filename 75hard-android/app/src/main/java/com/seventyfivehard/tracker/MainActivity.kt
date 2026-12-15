@@ -85,6 +85,12 @@ class MainActivity : FragmentActivity() {
 
     /** The WHOOP sign-in comes back as baxmax://whoop/callback. */
     private fun handleLink(intent: Intent?) {
+        // A body scan report link shared from the email app.
+        if (intent?.action == Intent.ACTION_SEND) {
+            intent.getStringExtra(Intent.EXTRA_TEXT)?.let { viewModel.importBodyScan(it, fromShare = true) }
+            intent.action = null
+            return
+        }
         val uri = intent?.data ?: return
         if (uri.scheme == "baxmax" && uri.host == "whoop") {
             viewModel.handleWhoopRedirect(uri)

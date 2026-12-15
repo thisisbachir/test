@@ -81,6 +81,17 @@ fun LifeProgressScreen(data: AppData, today: LocalDate, modifier: Modifier = Mod
             }
         }
 
+        SectionLabel("Body scans", action = if (data.bodyScans.isEmpty()) null else "All", onAction = { nav.push(Routes.BODY_SCANS) })
+        val latestScan = com.seventyfivehard.tracker.domain.BodyScans.latest(data)
+        if (latestScan != null) {
+            LatestScanCard(data, latestScan) { nav.push(Routes.bodyScan(latestScan.id)) }
+        } else {
+            Panel(onClick = { nav.push(Routes.BODY_SCANS) }) {
+                Text("Add your body scan reports: body fat, muscle, visceral fat and posture, in English.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
         SectionLabel("Lifts")
         Panel {
             val main = Training.loggedExerciseIds(data.training).map { libraryExercise(data.training, it) }.filter { it.weighted }
@@ -216,6 +227,9 @@ fun MoreScreen(data: AppData, today: LocalDate, modifier: Modifier = Modifier) {
             RowDivider()
             ListRow("Daily habits", subtitle = "${Life.activeHabits(data).size} active · add, rename, reorder", icon = Icons.Filled.Checklist,
                 tint = MaterialTheme.tones.success, onClick = { nav.push(Routes.HABITS) })
+            RowDivider()
+            ListRow("Body scans", subtitle = com.seventyfivehard.tracker.domain.BodyScans.latest(data)?.let { "Latest ${it.date} · ${it.bodyFatPct?.let { f -> "%.1f%% fat".format(f) } ?: ""}" } ?: "Import your scanner reports",
+                icon = Icons.Filled.Accessibility, tint = MaterialTheme.tones.info, onClick = { nav.push(Routes.BODY_SCANS) })
             RowDivider()
             ListRow("Weigh-ins", subtitle = Life.weightSeries(data).lastOrNull()?.let { "Last ${Training.formatKg(it.second)} kg" } ?: "None yet",
                 icon = Icons.Filled.MonitorWeight, tint = MaterialTheme.tones.info, onClick = { nav.push(Routes.WEIGHT) })

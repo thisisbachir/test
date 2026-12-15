@@ -104,6 +104,9 @@ class ScreenshotTest {
     @Test fun routineEditLight() = route("27_routine_edit", { Routes.routineEdit("LOWER_A") }, false)
     @Test fun libraryLight() = route("28_library", { Routes.library("r:UPPER_A") }, false)
     @Test fun libraryDark() = route("28_library", { Routes.library() }, true)
+    @Test fun bodyScansLight() = route("32_body_scans", { Routes.BODY_SCANS }, false)
+    @Test fun bodyScanLight() = route("33_body_scan", { d -> Routes.bodyScan(d.bodyScans.last().id) }, false)
+    @Test fun bodyScanDark() = route("33_body_scan", { d -> Routes.bodyScan(d.bodyScans.last().id) }, true)
     @Test fun cloudLight() = route("31_cloud", { Routes.CLOUD }, false)
     @Test fun newExerciseLight() = route("29_new_exercise", { Routes.newExercise() }, false)
     @Test fun rotationPlanLight() = shot("30_train_rotation", false) { vm, d ->
@@ -121,6 +124,35 @@ private fun food(date: LocalDate, meal: com.seventyfivehard.tracker.data.Meal, n
     source: com.seventyfivehard.tracker.data.FoodSource = com.seventyfivehard.tracker.data.FoodSource.DATABASE) =
     com.seventyfivehard.tracker.data.FoodEntry(name.hashCode().toLong() + meal.ordinal, date.toString(), meal, name, grams, per100,
         per100 * (grams / 100.0), source, "x")
+
+/** Made-up body scans for the screenshots. */
+private fun sampleScans(): List<com.seventyfivehard.tracker.data.BodyScan> {
+    val r = { lo: Double, hi: Double -> com.seventyfivehard.tracker.data.ScanRange(lo, hi) }
+    val ranges = mapOf("weight" to r(70.0, 85.0), "bodyFatPct" to r(10.0, 20.0), "fatKg" to r(8.0, 16.0), "skeletalMuscleKg" to r(31.0, 37.0),
+        "visceralFat" to r(1.0, 9.0), "bmr" to r(1600.0, 1750.0), "bmi" to r(18.5, 24.0), "waistHipRatio" to r(0.8, 0.9))
+    val points = listOf(
+        Triple("2026-09-01T18:00:00+08:00", 84.0, 21.5), Triple("2026-10-01T18:00:00+08:00", 83.1, 20.4),
+        Triple("2026-11-01T18:00:00+08:00", 82.2, 19.6), Triple("2026-12-01T18:00:00+08:00", 81.7, 18.8),
+    )
+    return points.mapIndexed { i, (t, w, f) ->
+        com.seventyfivehard.tracker.data.BodyScan(
+            id = 900L + i, time = t, weight = w, bodyFatPct = f, fatKg = w * f / 100, skeletalMuscleKg = 35.0 + i * 0.3,
+            muscleKg = 60.0 + i * 0.4, leanMassKg = w * (1 - f / 100), waterKg = 47.0, proteinKg = 12.8, mineralKg = 4.3,
+            bmr = 1690 + i * 6, visceralFat = 9 - i, bmi = 25.9 - i * 0.3, bodyAge = 34.0 - i, waistHipRatio = 0.92 - i * 0.01,
+            score = 74 + i * 2, ranges = ranges,
+            segMuscle = mapOf("la" to 3.4, "ra" to 3.7, "tr" to 27.5, "ll" to 9.6, "rl" to 9.7),
+            segFat = mapOf("la" to 0.9, "ra" to 0.9, "tr" to 8.5, "ll" to 2.6, "rl" to 2.6),
+            girth = if (i == 3) mapOf("chest" to 101.0, "waist" to 88.0, "hip" to 99.0, "la" to 33.5, "ra" to 34.0, "lt" to 57.0, "rt" to 57.5) else emptyMap(),
+            posture = if (i == 3) listOf(
+                com.seventyfivehard.tracker.data.PostureFinding("pelvis", "Anterior tilt of pelvis", 2, "Moderate", 12.0, "°",
+                    reason = "Long hours of sitting and weak glutes.", discomfort = "Lower back tightness."),
+                com.seventyfivehard.tracker.data.PostureFinding("cervical_spine_front", "Neck forward", 1, "Mild", 7.0, "°",
+                    reason = "Looking down at screens.", discomfort = "Neck and shoulder tension."),
+                com.seventyfivehard.tracker.data.PostureFinding("leg_type", "X/O legs", 0, "Normal", 178.0, "°"),
+            ) else emptyList(),
+        )
+    }
+}
 
 /** Two weeks into the program with some history, used for screenshots. */
 object SampleData {
@@ -170,6 +202,7 @@ object SampleData {
                 daily = days.take(8).mapIndexed { i, d -> d to RetentionDay(urge = listOf(2, 3, 2, 4, 1, 2, 3, 2)[i]) }.toMap(),
             ),
             weighIns = mapOf("2026-12-04" to 82.4, "2026-12-11" to 81.9, "2026-12-16" to 81.6),
+            bodyScans = sampleScans(),
             milestones = listOf(Milestone(1, "Launch landing page", targetDate = "2026-12-20"), Milestone(2, "First 10 customers", targetDate = "2027-01-31")),
             nutrition = com.seventyfivehard.tracker.data.NutritionData(
                 profile = com.seventyfivehard.tracker.data.BodyProfile(birthYear = 1996, heightCm = 178.0,

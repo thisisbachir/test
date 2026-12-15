@@ -240,7 +240,7 @@ fun FoodSettingsScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, mo
                         when (t.source) {
                             Nutrition.TdeeSource.YOUR_DATA -> "You burn about ${kcalText(t.kcal)} kcal a day, from ${t.loggedDays} days of food logs" +
                                 (t.weightChangePerWeek?.let { w -> " and a weight change of ${"%+.2f".format(w)} kg a week" } ?: "") + "."
-                            Nutrition.TdeeSource.FORMULA -> "You burn about ${kcalText(t.kcal)} kcal a day (formula). After ${Nutrition.ADAPTIVE_MIN_DAYS} days of food logs and two weeks of weigh-ins, this switches to your own data."
+                            Nutrition.TdeeSource.FORMULA -> "You burn about ${kcalText(t.kcal)} kcal a day (${if (t.bmrFromScan) "from your body scan's measured BMR" else "formula"}). After ${Nutrition.ADAPTIVE_MIN_DAYS} days of food logs and two weeks of weigh-ins, this switches to your own data."
                         },
                         style = MaterialTheme.typography.bodySmall,
                     )

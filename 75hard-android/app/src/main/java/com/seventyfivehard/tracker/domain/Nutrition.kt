@@ -81,7 +81,9 @@ object Nutrition {
 
     enum class TdeeSource { FORMULA, YOUR_DATA }
 
-    data class Tdee(val kcal: Double, val source: TdeeSource, val formula: Double, val loggedDays: Int, val weightChangePerWeek: Double?)
+    data class Tdee(val kcal: Double, val source: TdeeSource, val formula: Double, val loggedDays: Int, val weightChangePerWeek: Double?,
+        /** True when the formula starts from a recent body scan's measured BMR. */
+        val bmrFromScan: Boolean = false)
 
     /** Days needed with food logged, in the last 21, before your own data replaces the formula. */
     const val ADAPTIVE_MIN_DAYS = 10
@@ -94,7 +96,9 @@ object Nutrition {
     fun tdee(d: AppData, today: LocalDate): Tdee? {
         val p = d.nutrition.profile ?: return null
         val weight = latestWeight(d, today) ?: return null
-        val formula = bmr(p, weight, today.year - p.birthYear) * p.activity.factor
+        // A recent body scan measured your resting energy; that beats the formula's estimate.
+        val scanBmr = BodyScans.recentBmr(d, today)
+        val formula = (scanBmr?.toDouble() ?: bmr(p, weight, today.year - p.birthYear)) * p.activity.factor
         val from = today.minusDays(21)
         val to = today.minusDays(1)
         val days = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.toList()
@@ -105,10 +109,10 @@ object Nutrition {
         val span = if (weights.size >= 2) ChronoUnit.DAYS.between(weights.first().first, weights.last().first) else 0
         val slope = if (span >= 10) slopePerDay(weights) else null
         if (intakes.size < ADAPTIVE_MIN_DAYS || slope == null) {
-            return Tdee(formula, TdeeSource.FORMULA, formula, intakes.size, slope?.times(7))
+            return Tdee(formula, TdeeSource.FORMULA, formula, intakes.size, slope?.times(7), bmrFromScan = scanBmr != null)
         }
         val observed = intakes.average() - slope * KCAL_PER_KG
-        return Tdee(observed.coerceIn(formula * 0.75, formula * 1.25), TdeeSource.YOUR_DATA, formula, intakes.size, slope * 7)
+        return Tdee(observed.coerceIn(formula * 0.75, formula * 1.25), TdeeSource.YOUR_DATA, formula, intakes.size, slope * 7, bmrFromScan = scanBmr != null)
     }
 
     data class Targets(

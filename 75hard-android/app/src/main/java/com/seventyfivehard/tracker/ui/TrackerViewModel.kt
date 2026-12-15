@@ -287,6 +287,52 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Body scans (Youjiu reports) ----
+
+    private val _scanBusy = MutableStateFlow(false)
+    val scanBusy: StateFlow<Boolean> = _scanBusy.asStateFlow()
+
+    /** A screen to open from outside the app (e.g. a report link shared from email). */
+    private val _openRoute = MutableStateFlow<String?>(null)
+    val openRoute: StateFlow<String?> = _openRoute.asStateFlow()
+    fun routeOpened() { _openRoute.value = null }
+
+    /** Imports the body scan report linked in [text] (a pasted or shared report link). */
+    fun importBodyScan(text: String, fromShare: Boolean = false) {
+        val link = com.seventyfivehard.tracker.data.Youjiu.parseLink(text)
+        if (link == null) {
+            _messages.value = "No body scan report link found. Copy the link from the report email."
+            return
+        }
+        if (fromShare) _openRoute.value = Routes.BODY_SCANS
+        if (_scanBusy.value) return
+        viewModelScope.launch {
+            _scanBusy.value = true
+            try {
+                val scans = withContext(Dispatchers.IO) {
+                    com.seventyfivehard.tracker.data.Youjiu.parse(com.seventyfivehard.tracker.data.Youjiu.fetch(link))
+                }
+                var result: com.seventyfivehard.tracker.domain.BodyScans.ImportResult? = null
+                repo.update { d -> com.seventyfivehard.tracker.domain.BodyScans.import(d, scans).also { result = it }.data }
+                val r = result
+                _messages.value = when {
+                    r == null -> null
+                    r.added == 0 -> "Scan updated"
+                    r.added == 1 -> "Body scan added"
+                    else -> "${r.added} body scans added"
+                }
+            } catch (e: com.seventyfivehard.tracker.data.YoujiuException) {
+                _messages.value = e.message
+            } catch (e: Exception) {
+                _messages.value = "Couldn't import the scan: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                _scanBusy.value = false
+            }
+        }
+    }
+
+    fun deleteBodyScan(id: Long) = repo.update { d -> d.copy(bodyScans = d.bodyScans.filter { it.id != id }) }
+
     // ---- Cloud sync (your own Hostinger site, end-to-end encrypted) ----
 
     data class CloudStatus(

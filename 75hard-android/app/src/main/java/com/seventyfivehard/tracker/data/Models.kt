@@ -26,6 +26,8 @@ data class AppData(
     val reading: ReadingData = ReadingData(),
     val nutrition: NutritionData = NutritionData(),
     val whoop: WhoopData = WhoopData(),
+    /** Body composition scans (Youjiu / fit-butler reports), oldest first. */
+    val bodyScans: List<BodyScan> = emptyList(),
     val settings: Settings = Settings(),
 )
 
@@ -499,3 +501,58 @@ data class CustomExercise(
     val seconds: Boolean = false,
     val bodyweight: Boolean = false,
 )
+
+// ---------------------------------------------------------------- Body scans
+
+/** A normal range from the scanner, low to high. */
+@Serializable
+data class ScanRange(val low: Double, val high: Double)
+
+/** One posture finding from a scan, in English. Grade 0 normal, 1 mild, 2 moderate, 3 severe. */
+@Serializable
+data class PostureFinding(
+    val key: String,
+    val name: String,
+    val grade: Int,
+    val gradeName: String = "",
+    val value: Double? = null,
+    val unit: String = "",
+    val reason: String = "",
+    val discomfort: String = "",
+    val advice: String = "",
+)
+
+/**
+ * A body composition scan. Only measurements are kept: no names, email, phone or report tokens.
+ * Keys for [ranges], [segMuscle] and [segFat]: la/ra left/right arm, tr trunk, ll/rl left/right leg.
+ */
+@Serializable
+data class BodyScan(
+    val id: Long,
+    /** ISO date-time as the scanner recorded it, e.g. 2026-11-25T18:27:03+08:00. */
+    val time: String,
+    val weight: Double? = null,
+    val bodyFatPct: Double? = null,
+    val fatKg: Double? = null,
+    val skeletalMuscleKg: Double? = null,
+    val muscleKg: Double? = null,
+    val leanMassKg: Double? = null,
+    val waterKg: Double? = null,
+    val proteinKg: Double? = null,
+    val mineralKg: Double? = null,
+    val bmr: Int? = null,
+    val visceralFat: Int? = null,
+    val bmi: Double? = null,
+    val bodyAge: Double? = null,
+    val waistHipRatio: Double? = null,
+    val score: Int? = null,
+    /** Normal ranges by field name (e.g. "bodyFatPct"). */
+    val ranges: Map<String, ScanRange> = emptyMap(),
+    val segMuscle: Map<String, Double> = emptyMap(),
+    val segFat: Map<String, Double> = emptyMap(),
+    /** Circumferences in cm: chest, waist, hip, shoulder, la, ra (upper arms), lt, rt (thighs). */
+    val girth: Map<String, Double> = emptyMap(),
+    val posture: List<PostureFinding> = emptyList(),
+) {
+    val date: String get() = time.take(10)
+}

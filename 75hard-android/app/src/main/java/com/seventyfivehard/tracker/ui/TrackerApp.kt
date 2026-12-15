@@ -113,6 +113,8 @@ object Routes {
     const val SETTINGS = "settings"
     const val PLAN = "plan"
     const val CLOUD = "cloud"
+    const val BODY_SCANS = "bodyscans"
+    fun bodyScan(id: Long) = "bodyscan:$id"
 }
 
 @Composable
@@ -146,6 +148,10 @@ fun TrackerApp(vm: TrackerViewModel) {
         if (stack.isNotEmpty()) nav.pop() else tab = Tab.TODAY
     }
 
+    val openRoute by vm.openRoute.collectAsStateWithLifecycle()
+    LaunchedEffect(openRoute) {
+        openRoute?.let { r -> if (stack.lastOrNull() != r) nav.push(r); vm.routeOpened() }
+    }
     val conflict by vm.cloudConflict.collectAsStateWithLifecycle()
     conflict?.let { server ->
         AlertDialog(
@@ -266,6 +272,8 @@ fun RouteScreen(route: String, vm: TrackerViewModel, data: AppData, today: Local
         Routes.SETTINGS -> SettingsScreen(vm, data, modifier)
         Routes.PLAN -> PlanScreen(vm, data, today, modifier)
         Routes.CLOUD -> CloudScreen(vm, modifier)
+        Routes.BODY_SCANS -> BodyScansScreen(vm, data, modifier)
+        "bodyscan" -> BodyScanScreen(vm, data, arg.toLong(), modifier)
         else -> {
             val nav = LocalNav.current
             LaunchedEffect(route) { nav.pop() }
