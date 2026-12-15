@@ -104,6 +104,7 @@ class ScreenshotTest {
     @Test fun routineEditLight() = route("27_routine_edit", { Routes.routineEdit("LOWER_A") }, false)
     @Test fun libraryLight() = route("28_library", { Routes.library("r:UPPER_A") }, false)
     @Test fun libraryDark() = route("28_library", { Routes.library() }, true)
+    @Test fun cloudLight() = route("31_cloud", { Routes.CLOUD }, false)
     @Test fun newExerciseLight() = route("29_new_exercise", { Routes.newExercise() }, false)
     @Test fun rotationPlanLight() = shot("30_train_rotation", false) { vm, d ->
         androidx.compose.runtime.LaunchedEffect(Unit) { vm.usePlan(com.seventyfivehard.tracker.program.Plans.starters[1], today) }

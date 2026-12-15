@@ -1,0 +1,2 @@
+# No folder listings. The data folder gets its own "deny all" file from api.php.
+Options -Indexes

@@ -59,12 +59,15 @@ object Library {
                 id = ex.id,
                 name = ex.name,
                 equipment = when {
-                    ex.barbell -> "barbell"
-                    ex.lift == Lift.BODYWEIGHT -> "body only"
-                    ex.name.contains("cable", true) || ex.name.contains("pushdown", true) || ex.name.contains("pulldown", true) || ex.name.contains("face pull", true) -> "cable"
+                    ex.name.contains("cable", true) || ex.name.contains("pushdown", true) || ex.name.contains("pulldown", true) ||
+                        ex.name.contains("face pull", true) || ex.name.contains("pallof", true) -> "cable"
                     ex.name.contains("machine", true) || ex.name.contains("leg press", true) || ex.name.contains("leg curl", true) ||
-                        ex.name.contains("leg extension", true) || ex.name.contains("calf raise", true) || ex.name.contains("hack", true) -> "machine"
-                    ex.name.contains("DB", false) || ex.name.contains("dumbbell", true) || ex.name.contains("curl", true) -> "dumbbell"
+                        ex.name.contains("leg extension", true) || ex.name.contains("calf raise", true) || ex.name.contains("hack", true) ||
+                        ex.name.contains("reverse fly", true) -> "machine"
+                    ex.barbell || ex.name.contains("barbell", true) -> "barbell"
+                    ex.name.contains("DB", false) || ex.name.contains("dumbbell", true) || ex.name.contains("goblet", true) ||
+                        ex.name.contains("curl", true) -> "dumbbell"
+                    ex.lift == Lift.BODYWEIGHT -> "body only"
                     else -> "other"
                 },
                 category = "strength",

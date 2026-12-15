@@ -36,7 +36,9 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -110,6 +112,7 @@ object Routes {
     const val WEIGHT = "weight"
     const val SETTINGS = "settings"
     const val PLAN = "plan"
+    const val CLOUD = "cloud"
 }
 
 @Composable
@@ -129,9 +132,9 @@ fun TrackerApp(vm: TrackerViewModel) {
     val snackbar = remember { SnackbarHostState() }
 
     LifecycleResumeEffect(Unit) {
-        vm.refreshToday()
-        vm.syncWhoop(force = false)
-        onPauseOrDispose { }
+        vm.onAppResume()
+        // Leaving the app: back up what changed.
+        onPauseOrDispose { vm.syncCloud(manual = false) }
     }
     LaunchedEffect(message) {
         message?.let {
@@ -141,6 +144,21 @@ fun TrackerApp(vm: TrackerViewModel) {
     }
     BackHandler(enabled = stack.isNotEmpty() || tab != Tab.TODAY) {
         if (stack.isNotEmpty()) nav.pop() else tab = Tab.TODAY
+    }
+
+    val conflict by vm.cloudConflict.collectAsStateWithLifecycle()
+    conflict?.let { server ->
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Two different copies") },
+            text = {
+                Text("This phone and your cloud backup both changed since the last sync" +
+                    (if (server.updated > 0) " (cloud copy from ${java.time.Instant.ofEpochSecond(server.updated).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM, HH:mm"))})" else "") +
+                    ". Which one should both keep? The other is saved as an older version, so nothing is lost.")
+            },
+            confirmButton = { TextButton(onClick = { vm.syncCloud(manual = true, keepPhone = true) }) { Text("This phone") } },
+            dismissButton = { TextButton(onClick = { vm.syncCloud(manual = true, keepPhone = false) }) { Text("Cloud copy") } },
+        )
     }
 
     CompositionLocalProvider(LocalNav provides nav) {
@@ -247,6 +265,7 @@ fun RouteScreen(route: String, vm: TrackerViewModel, data: AppData, today: Local
         Routes.WEIGHT -> WeightScreen(vm, data, today, modifier)
         Routes.SETTINGS -> SettingsScreen(vm, data, modifier)
         Routes.PLAN -> PlanScreen(vm, data, today, modifier)
+        Routes.CLOUD -> CloudScreen(vm, modifier)
         else -> {
             val nav = LocalNav.current
             LaunchedEffect(route) { nav.pop() }

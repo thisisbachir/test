@@ -88,6 +88,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
             }
             _libraryReady.value = true
         }
+        refreshCloudStatus()
     }
 
     /** Call on resume so the day rolls over if the app stayed open past midnight. */
@@ -285,6 +286,198 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
                 _whoopBusy.value = false
             }
         }
+    }
+
+    // ---- Cloud sync (your own Hostinger site, end-to-end encrypted) ----
+
+    data class CloudStatus(
+        val connected: Boolean = false,
+        val url: String = "",
+        val lastSyncAt: Long = 0,
+        val rev: Int = 0,
+        val busy: Boolean = false,
+        val error: String? = null,
+        val versions: List<com.seventyfivehard.tracker.data.SyncVersion> = emptyList(),
+        val includeRetention: Boolean = false,
+    )
+
+    private val _cloud = MutableStateFlow(CloudStatus())
+    val cloud: StateFlow<CloudStatus> = _cloud.asStateFlow()
+
+    /** Set when this phone and the cloud both changed since the last sync; the user picks one. */
+    private val _cloudConflict = MutableStateFlow<com.seventyfivehard.tracker.data.SyncState?>(null)
+    val cloudConflict: StateFlow<com.seventyfivehard.tracker.data.SyncState?> = _cloudConflict.asStateFlow()
+
+    private val cloudLock = kotlinx.coroutines.sync.Mutex()
+
+    private fun refreshCloudStatus(busy: Boolean = _cloud.value.busy, error: String? = _cloud.value.error,
+        versions: List<com.seventyfivehard.tracker.data.SyncVersion> = _cloud.value.versions) {
+        val app = getApplication<Application>()
+        val keys = com.seventyfivehard.tracker.data.CloudAuth.keys(app)
+        _cloud.value = CloudStatus(
+            connected = keys != null,
+            url = com.seventyfivehard.tracker.data.CloudAuth.url(app),
+            lastSyncAt = com.seventyfivehard.tracker.data.CloudAuth.lastSyncAt(app),
+            rev = com.seventyfivehard.tracker.data.CloudAuth.lastRev(app),
+            busy = busy, error = error, versions = if (keys == null) emptyList() else versions,
+            includeRetention = com.seventyfivehard.tracker.data.CloudAuth.includeRetention(app),
+        )
+    }
+
+    private fun cloudBytes(d: AppData): ByteArray {
+        val app = getApplication<Application>()
+        val out = com.seventyfivehard.tracker.data.CloudSync.outgoing(d, com.seventyfivehard.tracker.data.CloudAuth.includeRetention(app))
+        return repo.encode(out).toByteArray()
+    }
+
+    /** Checks the address and passphrase, remembers them, then syncs. */
+    fun connectCloud(url: String, passphrase: String) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            refreshCloudStatus(busy = true, error = null)
+            try {
+                withContext(Dispatchers.IO) {
+                    val keys = com.seventyfivehard.tracker.data.SyncCrypto.derive(passphrase)
+                    val norm = com.seventyfivehard.tracker.data.SyncApi.normalizeUrl(url)
+                    com.seventyfivehard.tracker.data.SyncApi(norm, keys.token).hello()
+                    com.seventyfivehard.tracker.data.CloudAuth.connect(app, norm, keys)
+                }
+                refreshCloudStatus(busy = false, error = null)
+                syncCloud(manual = true)
+            } catch (e: com.seventyfivehard.tracker.data.SyncException) {
+                refreshCloudStatus(busy = false, error = e.message)
+            } catch (e: Exception) {
+                refreshCloudStatus(busy = false, error = "Couldn't connect: ${e.message ?: e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    fun disconnectCloud() {
+        com.seventyfivehard.tracker.data.CloudAuth.disconnect(getApplication())
+        _cloudConflict.value = null
+        refreshCloudStatus(busy = false, error = null, versions = emptyList())
+    }
+
+    fun setCloudRetention(on: Boolean) {
+        com.seventyfivehard.tracker.data.CloudAuth.setIncludeRetention(getApplication(), on)
+        refreshCloudStatus()
+        syncCloud(manual = false)
+    }
+
+    /**
+     * Brings this phone and the cloud in line: uploads your changes, downloads changes made on
+     * another phone, or asks when both changed. Silent unless [manual]. [then] runs afterwards.
+     */
+    fun syncCloud(manual: Boolean, keepPhone: Boolean? = null, then: (() -> Unit)? = null) {
+        val app = getApplication<Application>()
+        if (com.seventyfivehard.tracker.data.CloudAuth.keys(app) == null) { then?.invoke(); return }
+        viewModelScope.launch {
+            cloudLock.lock()
+            refreshCloudStatus(busy = true)
+            try {
+                val note = withContext(Dispatchers.IO) { cloudRound(keepPhone) }
+                refreshCloudStatus(busy = false, error = null)
+                if (manual && note != null) _messages.value = note
+            } catch (e: com.seventyfivehard.tracker.data.SyncException) {
+                refreshCloudStatus(busy = false, error = e.message)
+                if (manual) _messages.value = e.message
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = "Sync failed: ${e.message ?: e.javaClass.simpleName}"
+                refreshCloudStatus(busy = false, error = msg)
+                if (manual) _messages.value = msg
+            } finally {
+                if (_cloud.value.busy) refreshCloudStatus(busy = false)
+                cloudLock.unlock()
+                then?.invoke()
+            }
+        }
+    }
+
+    /** One sync round, off the main thread. Returns a short note for the user. */
+    private fun cloudRound(keepPhone: Boolean?): String? {
+        val app = getApplication<Application>()
+        val auth = com.seventyfivehard.tracker.data.CloudAuth
+        val crypto = com.seventyfivehard.tracker.data.SyncCrypto
+        val keys = auth.keys(app) ?: return null
+        val api = com.seventyfivehard.tracker.data.SyncApi(auth.url(app), keys.token)
+        val server = api.meta()
+        val bytes = cloudBytes(data.value)
+        val hash = crypto.sha256(bytes)
+        val action = when (keepPhone) {
+            true -> com.seventyfivehard.tracker.data.SyncAction.UPLOAD
+            false -> com.seventyfivehard.tracker.data.SyncAction.DOWNLOAD
+            null -> com.seventyfivehard.tracker.data.CloudSync.decide(hash, auth.lastHash(app), auth.lastRev(app), server.rev)
+        }
+        _cloudConflict.value = null
+        return when (action) {
+            com.seventyfivehard.tracker.data.SyncAction.NOTHING -> {
+                auth.synced(app, server.rev, hash)
+                refreshCloudStatus(versions = server.versions)
+                "Already up to date"
+            }
+            com.seventyfivehard.tracker.data.SyncAction.UPLOAD -> {
+                val s = api.upload(server.rev, crypto.encrypt(keys.encKey, bytes))
+                auth.synced(app, s.rev, hash)
+                refreshCloudStatus(versions = s.versions)
+                "Backed up to your site"
+            }
+            com.seventyfivehard.tracker.data.SyncAction.DOWNLOAD -> {
+                applyCloudVersion(api, keys, server.rev, server.rev)
+                refreshCloudStatus(versions = server.versions)
+                "Updated from your other phone"
+            }
+            com.seventyfivehard.tracker.data.SyncAction.CONFLICT -> {
+                _cloudConflict.value = server
+                refreshCloudStatus(versions = server.versions)
+                null
+            }
+        }
+    }
+
+    /** Replaces local data with cloud version [rev], keeping a copy of what was here first. */
+    private fun applyCloudVersion(api: com.seventyfivehard.tracker.data.SyncApi, keys: com.seventyfivehard.tracker.data.SyncKeys, rev: Int, serverRev: Int) {
+        val app = getApplication<Application>()
+        val text = com.seventyfivehard.tracker.data.SyncCrypto.decrypt(keys.encKey, api.download(rev)).decodeToString()
+        val remote = repo.decode(text)
+        // Never lose data: the phone's copy is saved before it's replaced (last 3 kept).
+        val dir = File(app.filesDir, "before-cloud").apply { mkdirs() }
+        File(dir, "tracker-${System.currentTimeMillis()}.json").writeText(repo.encode())
+        dir.listFiles()?.sortedByDescending { it.name }?.drop(3)?.forEach { it.delete() }
+        val merged = com.seventyfivehard.tracker.data.CloudSync.incoming(remote, data.value, com.seventyfivehard.tracker.data.CloudAuth.includeRetention(app))
+        repo.replaceAll(merged)
+        val hash = if (rev == serverRev) com.seventyfivehard.tracker.data.SyncCrypto.sha256(cloudBytes(merged)) else "restored-$rev"
+        com.seventyfivehard.tracker.data.CloudAuth.synced(app, serverRev, hash)
+    }
+
+    /** Puts an older cloud version back on this phone, then uploads it as the newest. */
+    fun restoreCloudVersion(rev: Int) {
+        val app = getApplication<Application>()
+        val keys = com.seventyfivehard.tracker.data.CloudAuth.keys(app) ?: return
+        viewModelScope.launch {
+            cloudLock.lock()
+            refreshCloudStatus(busy = true)
+            try {
+                withContext(Dispatchers.IO) {
+                    val api = com.seventyfivehard.tracker.data.SyncApi(com.seventyfivehard.tracker.data.CloudAuth.url(app), keys.token)
+                    applyCloudVersion(api, keys, rev, api.meta().rev)
+                }
+                refreshCloudStatus(busy = false, error = null)
+            } catch (e: Exception) {
+                refreshCloudStatus(busy = false, error = e.message)
+                _messages.value = e.message ?: "Restore failed"
+            } finally {
+                cloudLock.unlock()
+            }
+            syncCloud(manual = true)
+        }
+    }
+
+    /** On opening the app: cloud first (so a newer copy lands before anything else), then WHOOP. */
+    fun onAppResume() {
+        refreshToday()
+        syncCloud(manual = false) { syncWhoop(force = false) }
     }
 
     /** Pulls recent WHOOP data. Without [force], at most every 15 minutes (it runs each time the app opens). */

@@ -234,6 +234,9 @@ fun MoreScreen(data: AppData, today: LocalDate, modifier: Modifier = Modifier) {
             ListRow("WHOOP", subtitle = if (data.whoop.connected) "Connected · recovery, sleep, strain" else "Connect for recovery, sleep and strain",
                 icon = Icons.Filled.Favorite, tint = Color(0xFFF4476B), onClick = { nav.push(Routes.WHOOP) })
             RowDivider()
+            ListRow("Cloud backup", subtitle = "Encrypted sync to your own website", icon = Icons.Filled.Cloud,
+                tint = MaterialTheme.tones.info, onClick = { nav.push(Routes.CLOUD) })
+            RowDivider()
             ListRow("Business milestones", subtitle = "${data.milestones.count { it.doneDate == null }} open · ${data.milestones.count { it.doneDate != null }} done",
                 icon = Icons.Filled.Flag, tint = MaterialTheme.tones.warning, onClick = { nav.push(Routes.MILESTONES) })
             RowDivider()

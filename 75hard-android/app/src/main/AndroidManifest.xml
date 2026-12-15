@@ -2,9 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-        Internet is used for two things you set up yourself: AI meal scans (OpenRouter, your key)
-        and reading your WHOOP data (your WHOOP developer app). Logs, retention, books and photos
-        never leave the phone.
+        Internet is used for three things you set up yourself: AI meal scans (OpenRouter, your key),
+        reading your WHOOP data (your WHOOP developer app) and cloud backup to your own website,
+        encrypted on the phone first. Retention (unless you include it), books and photos never
+        leave the phone.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

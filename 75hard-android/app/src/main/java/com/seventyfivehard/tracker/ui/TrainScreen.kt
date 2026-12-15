@@ -424,7 +424,7 @@ private fun WeekStrip(vm: TrackerViewModel, data: AppData, today: LocalDate) {
             val label = when (plan) {
                 is PlanDay.Gym -> shortRoutineName(Plans.routineName(data.training, plan.routine, session?.name))
                 PlanDay.FootballOrPosture -> if (key in data.training.football) "Football" else "Posture"
-                PlanDay.RestOrWalk -> "Rest"
+                PlanDay.RestOrWalk -> if (date.isAfter(today) && Plans.active(data.training).mode == com.seventyfivehard.tracker.data.ScheduleMode.ROTATION) "" else "Rest"
             }
             Column(
                 Modifier
