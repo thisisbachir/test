@@ -62,6 +62,7 @@ object ShareCard {
             val dh = photo.height * scale
             val dst = RectF((W - dw) / 2f, (h - dh) / 2f, (W + dw) / 2f, (h + dh) / 2f)
             c.drawBitmap(photo, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            c.drawColor(0x400B0A1F) // a light overall dim, so pale photos don't wash out the words
             // Dark at the top and bottom so the words stay readable; a hint of the app's colours.
             val shade = Paint()
             shade.shader = LinearGradient(0f, 0f, 0f, h * 0.5f, intArrayOf(0xCC0B0A1F.toInt(), 0x000B0A1F), null, Shader.TileMode.CLAMP)
@@ -75,6 +76,8 @@ object ShareCard {
             glow(W * 0.30f, h * 0.95f, 700f, 0x55F472B6.toInt())
         }
 
+        // Over a photo, every word gets a soft shadow.
+        fun Paint.shadowIfPhoto(): Paint = apply { if (spec.photo != null) setShadowLayer(14f, 0f, 3f, 0x99000000.toInt()) }
         val pad = 88f
         val textW = W - 2 * pad
         val top = if (spec.story) 360f else 150f
@@ -95,7 +98,7 @@ object ShareCard {
         c.drawRoundRect(RectF(pad, top, pad + 220f, top + 12f), 6f, 6f, bar)
 
         // Headline: big, upper case, sized to fit, gradient fill, up to two lines.
-        val head = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; letterSpacing = -0.02f }
+        val head = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; letterSpacing = -0.02f }.shadowIfPhoto()
         val words = spec.headline.trim().uppercase().ifEmpty { "WORKOUT DONE" }
         val lines = splitInTwo(words, head, textW)
         var size = 190f
@@ -111,10 +114,10 @@ object ShareCard {
         }
 
         // Routine and date.
-        val sub = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = medium; textSize = 46f; color = 0xCCFFFFFF.toInt() }
+        val sub = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = medium; textSize = 46f; color = 0xCCFFFFFF.toInt() }.shadowIfPhoto()
         y += 30f
         c.drawText(ellipsize(spec.routine, sub, textW), pad, y, sub)
-        sub.textSize = 38f; sub.color = 0x99FFFFFF.toInt()
+        sub.textSize = 38f; sub.color = if (spec.photo != null) 0xDDFFFFFF.toInt() else 0x99FFFFFF.toInt()
         y += 58f
         c.drawText(spec.date, pad, y, sub)
 
@@ -138,12 +141,12 @@ object ShareCard {
             }
         }
         if (spec.note != null && noteY != null) {
-            val note = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = medium; textSize = 38f; color = 0xFFFDE68A.toInt() }
+            val note = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = medium; textSize = 38f; color = 0xFFFDE68A.toInt() }.shadowIfPhoto()
             c.drawText(ellipsize(spec.note, note, textW), pad, noteY, note)
         }
 
         // Wordmark.
-        val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 40f; color = 0xE6FFFFFF.toInt(); letterSpacing = 0.18f }
+        val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bold; textSize = 40f; color = 0xE6FFFFFF.toInt(); letterSpacing = 0.18f }.shadowIfPhoto()
         val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(pad, 0f, pad + 26f, 0f, intArrayOf(0xFFA78BFA.toInt(), 0xFF22D3EE.toInt()), null, Shader.TileMode.CLAMP)
         }
