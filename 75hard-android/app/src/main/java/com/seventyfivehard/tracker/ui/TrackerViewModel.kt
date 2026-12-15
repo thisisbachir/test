@@ -88,7 +88,6 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
             }
             _libraryReady.value = true
         }
-        refreshCloudStatus()
     }
 
     /** Call on resume so the day rolls over if the app stayed open past midnight. */
@@ -309,6 +308,11 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     val cloudConflict: StateFlow<com.seventyfivehard.tracker.data.SyncState?> = _cloudConflict.asStateFlow()
 
     private val cloudLock = kotlinx.coroutines.sync.Mutex()
+
+    // After the cloud fields above exist (init blocks run in file order with the properties).
+    init {
+        refreshCloudStatus()
+    }
 
     private fun refreshCloudStatus(busy: Boolean = _cloud.value.busy, error: String? = _cloud.value.error,
         versions: List<com.seventyfivehard.tracker.data.SyncVersion> = _cloud.value.versions) {
