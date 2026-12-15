@@ -98,7 +98,9 @@ fun ActivityHeatmap(data: AppData, today: LocalDate, weeks: Int, onDay: (LocalDa
             val weekStart = first.plusWeeks(col.toLong())
             // Month label over the first column of each month.
             val firstOfMonth = (0..6).map { weekStart.plusDays(it.toLong()) }.firstOrNull { it.dayOfMonth == 1 }
-            if (firstOfMonth != null || col == 0) {
+            // The first column gets a label too, unless a new month starts in the next two (they'd overlap).
+            val monthSoon = (1..2).any { c -> (0..6).any { first.plusWeeks((col + c).toLong()).plusDays(it.toLong()).dayOfMonth == 1 } }
+            if (firstOfMonth != null || (col == 0 && !monthSoon)) {
                 val m = (firstOfMonth ?: weekStart).month.getDisplayName(TextStyle.SHORT, Locale.getDefault())
                 drawText(measurer, m, Offset(col * cell, 0f), style = labelStyle)
             }
