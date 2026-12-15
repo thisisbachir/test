@@ -28,6 +28,7 @@ data class AppData(
     val whoop: WhoopData = WhoopData(),
     /** Body composition scans (Youjiu / fit-butler reports), oldest first. */
     val bodyScans: List<BodyScan> = emptyList(),
+    val coach: CoachData = CoachData(),
     val settings: Settings = Settings(),
 )
 
@@ -556,3 +557,17 @@ data class BodyScan(
 ) {
     val date: String get() = time.take(10)
 }
+
+// ---------------------------------------------------------------- Coach
+
+/** A message in the AI coach chat. role: "user" or "assistant". */
+@Serializable
+data class CoachMessage(val role: String, val text: String, val at: Long)
+
+@Serializable
+data class CoachData(
+    /** Tips you dismissed: insight id -> ISO date. */
+    val dismissed: Map<String, String> = emptyMap(),
+    /** The AI coach conversation, oldest first (the last 40 are kept). */
+    val messages: List<CoachMessage> = emptyList(),
+)

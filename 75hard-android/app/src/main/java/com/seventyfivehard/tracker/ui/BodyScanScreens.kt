@@ -125,6 +125,20 @@ fun BodyScansScreen(vm: TrackerViewModel, data: AppData, modifier: Modifier = Mo
             return@DetailScreen
         }
 
+        Spacer(Modifier.height(10.dp))
+        Panel(onClick = { nav.push(Routes.COACH) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBubble(Icons.Filled.AutoAwesome, MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("What this means for your training", style = MaterialTheme.typography.titleMedium)
+                    Text("Tips from your scans, with exercises you can add to a routine", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Chevron()
+            }
+        }
+
         SectionLabel("Latest", action = "Details", onAction = { nav.push(Routes.bodyScan(latest.id)) })
         LatestScanCard(data, latest) { nav.push(Routes.bodyScan(latest.id)) }
 

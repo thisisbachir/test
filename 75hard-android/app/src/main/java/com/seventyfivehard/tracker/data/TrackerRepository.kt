@@ -42,7 +42,9 @@ class TrackerRepository private constructor(context: Context) {
 
     private fun load(context: Context): AppData {
         val base = file.baseFile
-        if (!base.exists()) return AppData()
+        // First install: week 1 of the training plan starts this Monday.
+        if (!base.exists()) return AppData(training = TrainingData(programStart =
+            java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).toString()))
         val text = try {
             file.readFully().decodeToString()
         } catch (e: Exception) {

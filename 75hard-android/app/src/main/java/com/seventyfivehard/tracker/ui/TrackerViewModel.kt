@@ -287,6 +287,52 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Coach ----
+
+    private val _coachBusy = MutableStateFlow(false)
+    val coachBusy: StateFlow<Boolean> = _coachBusy.asStateFlow()
+
+    fun dismissInsight(id: String) = repo.update { d ->
+        d.copy(coach = d.coach.copy(dismissed = d.coach.dismissed + (id to LocalDate.now().toString())))
+    }
+
+    /** Adds one exercise to a routine (skipped if it's already there). */
+    fun addToRoutine(routineId: String, item: com.seventyfivehard.tracker.data.RoutineItem) {
+        updateRoutine(routineId) { r -> if (r.items.any { it.exerciseId == item.exerciseId }) r else r.copy(items = r.items + item) }
+        _messages.value = "Added to ${com.seventyfivehard.tracker.program.Plans.routineName(data.value.training, routineId)}"
+    }
+
+    fun clearCoachChat() = repo.update { d -> d.copy(coach = d.coach.copy(messages = emptyList())) }
+
+    /**
+     * Sends a question to the AI coach (OpenRouter, your key and model) with the summary shown on
+     * the coach screen. The conversation is kept on this phone.
+     */
+    fun askCoach(question: String) {
+        val q = question.trim()
+        if (q.isEmpty() || _coachBusy.value) return
+        val now = System.currentTimeMillis()
+        repo.update { d -> d.copy(coach = d.coach.copy(messages = (d.coach.messages + com.seventyfivehard.tracker.data.CoachMessage("user", q, now)).takeLast(40))) }
+        viewModelScope.launch {
+            _coachBusy.value = true
+            try {
+                val d = data.value
+                val system = com.seventyfivehard.tracker.domain.CoachContext.SYSTEM_PROMPT + "\n\nDATA:\n" +
+                    com.seventyfivehard.tracker.domain.CoachContext.summary(d, _today.value)
+                val history = d.coach.messages.takeLast(12).map { it.role to it.text }
+                val reply = withContext(Dispatchers.IO) { MealScan.chat(aiKey(), d.nutrition.aiModel, system, history) }
+                repo.update { x -> x.copy(coach = x.coach.copy(messages = (x.coach.messages +
+                    com.seventyfivehard.tracker.data.CoachMessage("assistant", reply, System.currentTimeMillis())).takeLast(40))) }
+            } catch (e: ScanException) {
+                _messages.value = e.message
+            } catch (e: Exception) {
+                _messages.value = "The coach couldn't answer: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                _coachBusy.value = false
+            }
+        }
+    }
+
     // ---- Body scans (Youjiu reports) ----
 
     private val _scanBusy = MutableStateFlow(false)

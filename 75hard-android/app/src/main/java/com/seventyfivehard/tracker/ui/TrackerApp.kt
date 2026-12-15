@@ -114,6 +114,7 @@ object Routes {
     const val PLAN = "plan"
     const val CLOUD = "cloud"
     const val BODY_SCANS = "bodyscans"
+    const val COACH = "coach"
     fun bodyScan(id: Long) = "bodyscan:$id"
 }
 
@@ -273,6 +274,7 @@ fun RouteScreen(route: String, vm: TrackerViewModel, data: AppData, today: Local
         Routes.PLAN -> PlanScreen(vm, data, today, modifier)
         Routes.CLOUD -> CloudScreen(vm, modifier)
         Routes.BODY_SCANS -> BodyScansScreen(vm, data, modifier)
+        Routes.COACH -> CoachScreen(vm, data, today, modifier)
         "bodyscan" -> BodyScanScreen(vm, data, arg.toLong(), modifier)
         else -> {
             val nav = LocalNav.current

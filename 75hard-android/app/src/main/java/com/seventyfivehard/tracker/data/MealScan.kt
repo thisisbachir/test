@@ -178,6 +178,20 @@ object MealScan {
         return parseReply(post(apiKey, requestBody(model, hint, jpeg)))
     }
 
+    /** A text conversation (the AI coach). [messages]: role to text, oldest first. */
+    fun chat(apiKey: String, model: String, system: String, messages: List<Pair<String, String>>, maxTokens: Int = 900): String {
+        val body = buildJsonObject {
+            put("model", model)
+            put("max_tokens", maxTokens)
+            put("temperature", 0.4)
+            putJsonArray("messages") {
+                addJsonObject { put("role", "system"); put("content", system) }
+                messages.forEach { (role, text) -> addJsonObject { put("role", role); put("content", text) } }
+            }
+        }.toString()
+        return post(apiKey, body).trim()
+    }
+
     /** A tiny request that checks the key and the model name. Returns the model's reply. */
     fun test(apiKey: String, model: String): String {
         val body = buildJsonObject {

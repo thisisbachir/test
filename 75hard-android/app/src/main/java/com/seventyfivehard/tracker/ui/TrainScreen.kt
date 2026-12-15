@@ -65,6 +65,8 @@ fun TrainScreen(vm: TrackerViewModel, data: AppData, today: LocalDate, modifier:
         SectionLabel("Today")
         UpNextCard(vm, data, today)
 
+        CoachCard(data, today)
+
         // This week at a glance
         val monday = Life.weekStart(today)
         val week = remember(t.sessions, monday) { Training.finishedSessions(t, monday, monday.plusDays(6)) }
