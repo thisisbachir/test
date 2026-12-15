@@ -289,4 +289,14 @@ class TrainingTest {
         // From Monday 8 Dec (Tuesday), the next session with hamstrings as a main mover is Lower A on Wednesday.
         assertEquals(dec7.plusDays(2) to SessionDay.LOWER_A, Training.nextSessionFor(t, m["HAMSTRINGS"]!!, dec7.plusDays(1)))
     }
+
+    @Test fun absCircuitRoundsCountForRecovery() {
+        val m = com.seventyfivehard.tracker.program.Muscle.entries.associateBy { it.name }
+        val noAbs = TrainingData(sessions = listOf(benchSession(1, "2026-12-07", 60.0 to 8)))
+        assertNull(Training.lastTrained(noAbs)[m["ABS"]])
+        val withAbs = TrainingData(sessions = listOf(benchSession(1, "2026-12-07", 60.0 to 8).copy(absRounds = 1)))
+        assertEquals(dec7, Training.lastTrained(withAbs)[m["ABS"]])
+        // Every gym day ends with an abs circuit, so the next session for abs is the next gym day.
+        assertEquals(dec7.plusDays(2) to SessionDay.LOWER_A, Training.nextSessionFor(t, m["ABS"]!!, dec7.plusDays(1)))
+    }
 }

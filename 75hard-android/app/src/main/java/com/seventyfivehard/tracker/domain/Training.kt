@@ -350,8 +350,11 @@ object Training {
         val out = mutableMapOf<Muscle, LocalDate>()
         t.sessions.forEach { s ->
             val date = LocalDate.parse(s.date)
-            s.exercises.filter { log -> log.sets.any { it.done } }.forEach { log ->
-                val work = Muscles.byExercise[log.exerciseId] ?: return@forEach
+            val worked = s.exercises.filter { log -> log.sets.any { it.done } }.map { it.exerciseId } +
+                // The abs circuit is logged as rounds, not sets.
+                (if (s.absRounds > 0) Program.sessions[SessionDay.entries.firstOrNull { it.name == s.day }]?.abs?.let { listOf(it.a.id, it.b.id) }.orEmpty() else emptyList())
+            worked.forEach { id ->
+                val work = Muscles.byExercise[id] ?: return@forEach
                 (work.primary + work.secondary).forEach { m -> if (out[m]?.isBefore(date) != false) out[m] = date }
             }
         }
@@ -362,7 +365,8 @@ object Training {
     fun nextSessionFor(t: TrainingData, muscle: Muscle, from: LocalDate): Pair<LocalDate, SessionDay>? =
         (0L..6L).map { from.plusDays(it) }.firstNotNullOfOrNull { d ->
             val day = gymDay(t, d) ?: return@firstNotNullOfOrNull null
-            val works = Program.sessions.getValue(day).exercises.any { muscle in (Muscles.byExercise[it.id]?.primary ?: emptyList()) }
+            val session = Program.sessions.getValue(day)
+            val works = (session.exercises + session.abs.a + session.abs.b).any { muscle in (Muscles.byExercise[it.id]?.primary ?: emptyList()) }
             if (works) d to day else null
         }
 
