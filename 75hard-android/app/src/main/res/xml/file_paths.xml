@@ -5,4 +5,6 @@
     <cache-path name="meals" path="meals/" />
     <!-- Workout share images: made when you tap Share, replaced each time. -->
     <cache-path name="share" path="share/" />
+    <!-- A photo you take or pick for the share picture; replaced by the next one. -->
+    <cache-path name="sharephoto" path="sharephoto/" />
 </paths>

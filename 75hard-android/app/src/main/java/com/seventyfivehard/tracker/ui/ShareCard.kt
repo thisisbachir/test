@@ -34,6 +34,8 @@ object ShareCard {
         /** One line under the stats, e.g. "New record: Back squat 85 kg × 8". */
         val note: String? = null,
         val story: Boolean = false,
+        /** Your own photo as the background (center-cropped, darkened at the top and bottom). */
+        val photo: Bitmap? = null,
     )
 
     private const val W = 1080
@@ -52,9 +54,26 @@ object ShareCard {
             p.shader = RadialGradient(x, y, r, intArrayOf(color, color and 0x00FFFFFF), null, Shader.TileMode.CLAMP)
             c.drawCircle(x, y, r, p)
         }
-        glow(W * 0.15f, h * 0.12f, 720f, 0x997C3AED.toInt())
-        glow(W * 0.95f, h * 0.45f, 640f, 0x660E7FA8.toInt())
-        glow(W * 0.30f, h * 0.95f, 700f, 0x55F472B6.toInt())
+        val photo = spec.photo
+        if (photo != null) {
+            // Fill the card with the photo, cropped to the middle.
+            val scale = maxOf(W.toFloat() / photo.width, h.toFloat() / photo.height)
+            val dw = photo.width * scale
+            val dh = photo.height * scale
+            val dst = RectF((W - dw) / 2f, (h - dh) / 2f, (W + dw) / 2f, (h + dh) / 2f)
+            c.drawBitmap(photo, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            // Dark at the top and bottom so the words stay readable; a hint of the app's colours.
+            val shade = Paint()
+            shade.shader = LinearGradient(0f, 0f, 0f, h * 0.5f, intArrayOf(0xCC0B0A1F.toInt(), 0x000B0A1F), null, Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, W.toFloat(), h * 0.5f, shade)
+            shade.shader = LinearGradient(0f, h * 0.45f, 0f, h.toFloat(), intArrayOf(0x000B0A1F, 0xE60B0A1F.toInt()), null, Shader.TileMode.CLAMP)
+            c.drawRect(0f, h * 0.45f, W.toFloat(), h.toFloat(), shade)
+            glow(W * 0.1f, h * 0.05f, 600f, 0x557C3AED)
+        } else {
+            glow(W * 0.15f, h * 0.12f, 720f, 0x997C3AED.toInt())
+            glow(W * 0.95f, h * 0.45f, 640f, 0x660E7FA8.toInt())
+            glow(W * 0.30f, h * 0.95f, 700f, 0x55F472B6.toInt())
+        }
 
         val pad = 88f
         val textW = W - 2 * pad
@@ -63,9 +82,11 @@ object ShareCard {
         val markY = h - (if (spec.story) 200f else 100f)
         val boxH = 230f
         val stats = spec.stats.take(3)
-        val noteY = spec.note?.let { markY - 100f }
-        val boxBottom = (noteY?.let { it - 70f } ?: (markY - 90f))
-        val boxTop = if (stats.isEmpty()) boxBottom else if (spec.story) minOf(h * 0.58f, boxBottom - boxH) else boxBottom - boxH
+        val storyTop = spec.story && spec.photo == null
+        val noteY0 = spec.note?.let { markY - 100f }
+        val boxBottom = (noteY0?.let { it - 70f } ?: (markY - 90f))
+        val boxTop = if (stats.isEmpty()) boxBottom else if (storyTop) minOf(h * 0.58f, boxBottom - boxH) else boxBottom - boxH
+        val noteY = if (storyTop && stats.isNotEmpty()) spec.note?.let { boxTop + boxH + 80f } else noteY0
 
         // Thin holographic bar above the headline.
         val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply {

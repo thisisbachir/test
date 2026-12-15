@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +31,7 @@ import com.seventyfivehard.tracker.program.RepUnit
 import com.seventyfivehard.tracker.program.Plans
 import com.seventyfivehard.tracker.data.Routine
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 fun setText(set: SetLog, exercise: Exercise?): String {
@@ -590,7 +592,35 @@ private fun ShareWorkoutPanel(vm: TrackerViewModel, data: AppData, s: WorkoutSes
     var showRecords by remember { mutableStateOf(records.isNotEmpty()) }
     val headline = t.shareHeadline
     val minutes = Training.minutes(s, System.currentTimeMillis())
-    val spec = remember(headline, story, showTime, showLifted, showSets, showRecords, s.id, records.size) {
+
+    // Your own photo for the background: taken now or picked from the gallery. Kept only in the cache.
+    var photoPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingPath by rememberSaveable { mutableStateOf<String?>(null) }
+    fun newPhotoFile(): java.io.File {
+        val dir = java.io.File(context.cacheDir, "sharephoto").apply { mkdirs() }
+        dir.listFiles()?.filter { it.path != photoPath }?.forEach { it.delete() }
+        return java.io.File(dir, "photo-${System.currentTimeMillis()}.jpg")
+    }
+    val camera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok ->
+        val p = pendingPath
+        if (ok && p != null) photoPath = p else p?.let { java.io.File(it).delete() }
+        pendingPath = null
+    }
+    val scope = rememberCoroutineScope()
+    val gallery = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            val f = newPhotoFile()
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                try { context.contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { i.copyTo(it) } } != null } catch (e: Exception) { false }
+            }
+            if (ok) photoPath = f.path else vm.showMessage("Couldn't open that photo")
+        }
+    }
+    val photo by produceState<android.graphics.Bitmap?>(null, photoPath) {
+        value = photoPath?.let { p -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.seventyfivehard.tracker.data.Photos.loadBitmap(java.io.File(p), 1920) } }
+    }
+
+    val spec = remember(headline, story, showTime, showLifted, showSets, showRecords, s.id, records.size, photo) {
         val lifted = Training.volume(s)
         val stats = listOfNotNull(
             minutes?.takeIf { showTime }?.let { (if (it >= 60) "${it / 60}h ${it % 60}m" else "$it min") to "time" },
@@ -606,6 +636,7 @@ private fun ShareWorkoutPanel(vm: TrackerViewModel, data: AppData, s: WorkoutSes
             stats = stats,
             note = top?.let { r -> "New record: ${libraryExercise(t, r.exerciseId).name} ${setText(r.best, libraryExercise(t, r.exerciseId))}" },
             story = story,
+            photo = photo,
         )
     }
     val bitmap by produceState<android.graphics.Bitmap?>(null, spec) {
@@ -619,6 +650,26 @@ private fun ShareWorkoutPanel(vm: TrackerViewModel, data: AppData, s: WorkoutSes
                 b.asImageBitmap(), "Preview of the share picture",
                 Modifier.fillMaxWidth(if (story) 0.62f else 0.8f).align(Alignment.CenterHorizontally).clip(MaterialTheme.shapes.large),
             )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = {
+                val f = newPhotoFile()
+                pendingPath = f.path
+                camera.launch(vm.photoUri(f))
+            }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Take photo")
+            }
+            OutlinedButton(onClick = {
+                gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.Image, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Gallery")
+            }
+            if (photoPath != null) {
+                IconButton(onClick = { photoPath?.let { java.io.File(it).delete() }; photoPath = null }) {
+                    Icon(Icons.Filled.Close, "Remove photo", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
         Spacer(Modifier.height(12.dp))
         Text("Headline", style = MaterialTheme.typography.titleSmall)

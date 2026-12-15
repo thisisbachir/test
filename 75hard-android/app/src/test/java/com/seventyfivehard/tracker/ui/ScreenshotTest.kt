@@ -145,6 +145,19 @@ class ScreenshotTest {
         val long = ShareCard.render(ctx, ShareCard.Spec("One more in the bank", "Lower B: hinge and single-leg focus", "Sunday 13 December",
             listOf("1h 05m" to "time", "12.3" to "tonnes lifted", "4" to "new records"), "New record: Romanian deadlift 120 kg × 8", false))
         java.io.FileOutputStream("build/screenshots/37_share_long.png").use { long.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        // A stand-in "photo": a bright, busy picture, to check the words stay readable over it.
+        val fake = android.graphics.Bitmap.createBitmap(1200, 1600, android.graphics.Bitmap.Config.ARGB_8888)
+        val fc = android.graphics.Canvas(fake)
+        fc.drawColor(0xFFE8D5B0.toInt())
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        listOf(0xFF2E7D32, 0xFF1565C0, 0xFFF9A825, 0xFFC62828, 0xFFFFFFFF).forEachIndexed { i, col ->
+            p.color = col.toInt(); fc.drawCircle(200f + i * 220f, 300f + (i % 2) * 900f, 260f, p)
+        }
+        listOf(false to "38_share_photo_post", true to "39_share_photo_story").forEach { (story, name) ->
+            val b = ShareCard.render(ctx, ShareCard.Spec("Earned it", "Lower A", "Wednesday 16 December",
+                listOf("48 min" to "time", "5,120" to "kg lifted", "1" to "new record"), "New record: Back squat 90 kg × 6", story, fake))
+            java.io.FileOutputStream("build/screenshots/$name.png").use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
     }
 
     @Test fun coachLight() = route("34_coach", { Routes.COACH }, false)
