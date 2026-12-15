@@ -10,6 +10,11 @@ on:
 permissions:
   contents: write
 
+# One build at a time, so two pushes can't race to update the 75hard-apk branch.
+concurrency:
+  group: baxmax-apk
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
