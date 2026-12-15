@@ -142,6 +142,8 @@ data class TrainingData(
     val swaps: Map<String, String> = emptyMap(),
     /** Workout screen: one exercise at a time (true) or the whole list. */
     val focusMode: Boolean = true,
+    /** Last headline picked for the workout share picture. */
+    val shareHeadline: String = "Workout done",
     /** Days where you picked a different workout: ISO date -> SessionDay name, "POSTURE" or "REST". */
     val dayPlan: Map<String, String> = emptyMap(),
     /** Guided practices finished (ids from Practices), keyed by ISO date. */

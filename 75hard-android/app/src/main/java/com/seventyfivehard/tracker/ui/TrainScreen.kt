@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -354,6 +355,8 @@ fun WorkoutSummaryScreen(vm: TrackerViewModel, data: AppData, sessionId: Long, m
             StatTile("${records.size}", "records", Modifier.weight(1f), accent = if (records.isNotEmpty()) MaterialTheme.tones.warningText else MaterialTheme.colorScheme.onSurface)
         }
 
+        if (s.finished) ShareWorkoutPanel(vm, data, s, records)
+
         if (records.isNotEmpty()) {
             SectionLabel("New records")
             Panel(padding = 8.dp) {
@@ -571,5 +574,96 @@ fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolea
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** Make a picture of this workout for social media: headline, routine, date and a few general numbers. */
+@Composable
+private fun ShareWorkoutPanel(vm: TrackerViewModel, data: AppData, s: WorkoutSession, records: List<Training.Record>) {
+    val context = LocalContext.current
+    val t = data.training
+    var story by remember { mutableStateOf(false) }
+    var custom by remember { mutableStateOf(false) }
+    var showTime by remember { mutableStateOf(true) }
+    var showLifted by remember { mutableStateOf(true) }
+    var showSets by remember { mutableStateOf(records.isEmpty()) }
+    var showRecords by remember { mutableStateOf(records.isNotEmpty()) }
+    val headline = t.shareHeadline
+    val minutes = Training.minutes(s, System.currentTimeMillis())
+    val spec = remember(headline, story, showTime, showLifted, showSets, showRecords, s.id, records.size) {
+        val lifted = Training.volume(s)
+        val stats = listOfNotNull(
+            minutes?.takeIf { showTime }?.let { (if (it >= 60) "${it / 60}h ${it % 60}m" else "$it min") to "time" },
+            lifted.takeIf { showLifted && it > 0 }?.let { volumeTile(it) },
+            if (showSets) "${Training.doneSetCount(s)}" to "sets" else null,
+            if (showRecords && records.isNotEmpty()) "${records.size}" to if (records.size == 1) "new record" else "new records" else null,
+        )
+        val top = records.maxByOrNull { it.best.kg ?: 0.0 }?.takeIf { showRecords }
+        ShareCard.Spec(
+            headline = headline,
+            routine = Plans.routineName(t, s.day, s.name),
+            date = LocalDate.parse(s.date).format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM")),
+            stats = stats,
+            note = top?.let { r -> "New record: ${libraryExercise(t, r.exerciseId).name} ${setText(r.best, libraryExercise(t, r.exerciseId))}" },
+            story = story,
+        )
+    }
+    val bitmap by produceState<android.graphics.Bitmap?>(null, spec) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ShareCard.render(context, spec) }
+    }
+
+    SectionLabel("Share it")
+    Panel {
+        bitmap?.let { b ->
+            androidx.compose.foundation.Image(
+                b.asImageBitmap(), "Preview of the share picture",
+                Modifier.fillMaxWidth(if (story) 0.62f else 0.8f).align(Alignment.CenterHorizontally).clip(MaterialTheme.shapes.large),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Headline", style = MaterialTheme.typography.titleSmall)
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+            (ShareCard.HEADLINES + listOfNotNull(headline.takeIf { it !in ShareCard.HEADLINES })).forEach { h ->
+                FilterChip(selected = h == headline, onClick = { vm.updateTraining { it.copy(shareHeadline = h) } }, label = { Text(h) })
+            }
+            AssistChip(onClick = { custom = true }, label = { Text("Your own") }, leadingIcon = { Icon(Icons.Filled.Edit, null, Modifier.size(16.dp)) })
+        }
+        Text("Show", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+            if (minutes != null) FilterChip(showTime, { showTime = !showTime }, label = { Text("Time") })
+            FilterChip(showLifted, { showLifted = !showLifted }, label = { Text("Weight lifted") })
+            FilterChip(showSets, { showSets = !showSets }, label = { Text("Sets") })
+            if (records.isNotEmpty()) FilterChip(showRecords, { showRecords = !showRecords }, label = { Text("Records") })
+        }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            listOf(false to "Post (4:5)", true to "Story (9:16)").forEachIndexed { i, (st, label) ->
+                SegmentedButton(selected = story == st, onClick = { story = st }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = { bitmap?.let { ShareCard.share(context, it) } }, enabled = bitmap != null, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Share")
+            }
+            OutlinedButton(onClick = {
+                bitmap?.let { b ->
+                    val ok = try { ShareCard.saveToGallery(context, b) } catch (e: Exception) { false }
+                    vm.showMessage(if (ok) "Saved to Pictures/BaxMax" else "Couldn't save here; use Share instead")
+                }
+            }, enabled = bitmap != null, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Save")
+            }
+        }
+        Text("Only what's on the picture is shared: no weight, body or health data.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+    }
+    if (custom) {
+        TextDialog("Your headline", if (headline in ShareCard.HEADLINES) "" else headline, placeholder = "e.g. Legs survived", confirm = "Use",
+            onDismiss = { custom = false }) { h ->
+            custom = false
+            if (h.isNotBlank()) vm.updateTraining { it.copy(shareHeadline = h.trim().take(30)) }
+        }
     }
 }

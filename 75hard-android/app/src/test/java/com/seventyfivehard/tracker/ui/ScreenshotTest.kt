@@ -133,6 +133,20 @@ class ScreenshotTest {
     @Test fun routineEditLight() = route("27_routine_edit", { Routes.routineEdit("LOWER_A") }, false)
     @Test fun libraryLight() = route("28_library", { Routes.library("r:UPPER_A") }, false)
     @Test fun libraryDark() = route("28_library", { Routes.library() }, true)
+    @Test fun shareCards() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        java.io.File("build/screenshots").mkdirs()
+        listOf(false to "35_share_post", true to "36_share_story").forEach { (story, name) ->
+            val b = ShareCard.render(ctx, ShareCard.Spec("Dues paid", "Upper A", "Wednesday 16 December",
+                listOf("52 min" to "time", "7,248" to "kg lifted", "3" to "new records"),
+                "New record: Barbell bench press 85 kg × 8", story))
+            java.io.FileOutputStream("build/screenshots/$name.png").use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        val long = ShareCard.render(ctx, ShareCard.Spec("One more in the bank", "Lower B: hinge and single-leg focus", "Sunday 13 December",
+            listOf("1h 05m" to "time", "12.3" to "tonnes lifted"), null, false))
+        java.io.FileOutputStream("build/screenshots/37_share_long.png").use { long.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Test fun coachLight() = route("34_coach", { Routes.COACH }, false)
     @Test fun coachDark() = route("34_coach", { Routes.COACH }, true)
     @Test fun bodyScansLight() = route("32_body_scans", { Routes.BODY_SCANS }, false)

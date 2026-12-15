@@ -3,4 +3,6 @@
     <files-path name="photos" path="photos/" />
     <!-- Meal photos for AI scans: temporary, deleted after the scan. -->
     <cache-path name="meals" path="meals/" />
+    <!-- Workout share images: made when you tap Share, replaced each time. -->
+    <cache-path name="share" path="share/" />
 </paths>
